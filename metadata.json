@@ -1,0 +1,6 @@
+{
+  "name": "EvaPlayer",
+  "description": "Native video and music player with Media3 ExoPlayer, streaming, file manager, and local Wi-Fi file transfer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

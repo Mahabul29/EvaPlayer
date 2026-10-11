@@ -1,0 +1,66 @@
+package com.example.ui.theme
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+@Composable
+fun EvaPlayerTheme(
+    themeMode: String = "Dark", // "Dark", "Light", "AMOLED"
+    accentColorName: String = "Green",
+    content: @Composable () -> Unit
+) {
+    val accent = getAccentColor(accentColorName)
+    val isAmoled = themeMode.equals("AMOLED", ignoreCase = true)
+    val isLight = themeMode.equals("Light", ignoreCase = true)
+
+    val colorScheme = when {
+        isLight -> lightColorScheme(
+            primary = accent,
+            onPrimary = Color.Black,
+            primaryContainer = accent.copy(alpha = 0.2f),
+            onPrimaryContainer = Color.Black,
+            background = Color(0xFFF6F6F6),
+            onBackground = Color(0xFF1E1E1E),
+            surface = Color(0xFFFFFFFF),
+            onSurface = Color(0xFF1E1E1E),
+            surfaceVariant = Color(0xFFEEEEEE),
+            onSurfaceVariant = Color(0xFF555555),
+            outline = Color(0xFFCCCCCC)
+        )
+        isAmoled -> darkColorScheme(
+            primary = accent,
+            onPrimary = Color.Black,
+            primaryContainer = accent.copy(alpha = 0.2f),
+            onPrimaryContainer = TextPrimary,
+            background = AmoledBackground,
+            onBackground = TextPrimary,
+            surface = AmoledSurface,
+            onSurface = TextPrimary,
+            surfaceVariant = Color(0xFF181818),
+            onSurfaceVariant = TextSecondary,
+            outline = DividerDark
+        )
+        else -> darkColorScheme(
+            primary = accent,
+            onPrimary = Color.Black,
+            primaryContainer = accent.copy(alpha = 0.2f),
+            onPrimaryContainer = TextPrimary,
+            background = DarkBackground,
+            onBackground = TextPrimary,
+            surface = DarkSurface,
+            onSurface = TextPrimary,
+            surfaceVariant = DarkSurfaceContainer,
+            onSurfaceVariant = TextSecondary,
+            outline = DividerDark
+        )
+    }
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = Typography,
+        content = content
+    )
+}

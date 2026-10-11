@@ -1,0 +1,131 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import com.example.data.model.VideoItem
+import com.example.ui.player.EvaVideoPlayer
+import com.example.ui.screens.FavoritesScreen
+import com.example.ui.screens.FileTransferScreen
+import com.example.ui.screens.FolderDetailScreen
+import com.example.ui.screens.HiddenVideosScreen
+import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.MusicScreen
+import com.example.ui.screens.PlaylistsScreen
+import com.example.ui.screens.PrivacySettingsScreen
+import com.example.ui.screens.SubtitleSettingsScreen
+import com.example.ui.screens.UrlStreamScreen
+import com.example.ui.theme.EvaPlayerTheme
+import com.example.ui.viewmodel.MainViewModel
+import com.example.ui.viewmodel.ScreenRoute
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+
+        // Handle "Open with EvaPlayer" from Intent
+        handleIncomingIntent(intent)
+
+        setContent {
+            val settings by viewModel.settings.collectAsState()
+            val currentScreen by viewModel.currentScreen.collectAsState()
+
+            EvaPlayerTheme(
+                themeMode = settings.theme,
+                accentColorName = settings.accentColor
+            ) {
+                when (val route = currentScreen) {
+                    is ScreenRoute.Main -> {
+                        HomeScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.FolderDetail -> {
+                        FolderDetailScreen(
+                            folderName = route.folderName,
+                            folderPath = route.folderPath,
+                            viewModel = viewModel,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    is ScreenRoute.Music -> {
+                        MusicScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.UrlStream -> {
+                        UrlStreamScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.FileTransfer -> {
+                        FileTransferScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.Playlists -> {
+                        PlaylistsScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.Favorites -> {
+                        FavoritesScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.HiddenVideos -> {
+                        HiddenVideosScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.SubtitleSettings -> {
+                        SubtitleSettingsScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.PrivacySettings -> {
+                        PrivacySettingsScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                    is ScreenRoute.Player -> {
+                        EvaVideoPlayer(
+                            initialVideo = route.video,
+                            playlist = route.playlist,
+                            startIndex = route.startIndex,
+                            viewModel = viewModel,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    else -> {
+                        HomeScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        val data = intent.data
+        if (action == Intent.ACTION_VIEW && data != null) {
+            val urlString = data.toString()
+            val filename = data.lastPathSegment ?: "External Video"
+            val video = VideoItem(
+                id = urlString,
+                title = filename,
+                path = urlString,
+                uriString = urlString,
+                durationMs = 0L,
+                sizeBytes = 0L,
+                dateModified = System.currentTimeMillis() / 1000,
+                folderName = "External",
+                folderPath = "external",
+                format = filename.substringAfterLast('.', "MP4").uppercase(),
+                isStream = urlString.startsWith("http://") || urlString.startsWith("https://")
+            )
+            viewModel.navigateTo(ScreenRoute.Player(video = video))
+        }
+    }
+}
