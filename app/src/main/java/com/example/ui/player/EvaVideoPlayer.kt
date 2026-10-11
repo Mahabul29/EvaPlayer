@@ -268,8 +268,12 @@ fun EvaVideoPlayer(
 
     // Load media into player
     LaunchedEffect(currentVideo.uriString, isHardwareDecoder) {
-        playbackError = null
-        val mediaUri = Uri.parse(currentVideo.uriString.ifEmpty { currentVideo.path })
+        val rawUri = currentVideo.uriString.ifEmpty { currentVideo.path }
+        val mediaUri = if (rawUri.startsWith("/")) {
+            Uri.fromFile(java.io.File(rawUri))
+        } else {
+            Uri.parse(rawUri)
+        }
         val mediaItem = MediaItem.fromUri(mediaUri)
         exoPlayer.setMediaItem(mediaItem)
         exoPlayer.prepare()
@@ -418,13 +422,14 @@ fun EvaVideoPlayer(
         // Logo Watermark in top-right corner when controls are hidden
         if (!showControls && settings.showLogoWatermark) {
             Image(
-                painter = painterResource(id = R.mipmap.ic_launcher),
+                painter = painterResource(id = R.drawable.ic_eva_logo),
                 contentDescription = "EvaPlayer Watermark",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 16.dp, end = 20.dp)
                     .size(28.dp)
+                    .clip(RoundedCornerShape(6.dp))
                     .alpha(0.4f)
             )
         }
@@ -617,7 +622,7 @@ fun EvaVideoPlayer(
 
                         // App logo (22dp)
                         Image(
-                            painter = painterResource(id = R.mipmap.ic_launcher),
+                            painter = painterResource(id = R.drawable.ic_eva_logo),
                             contentDescription = "EvaPlayer",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier

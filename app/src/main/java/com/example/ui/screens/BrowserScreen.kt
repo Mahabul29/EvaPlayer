@@ -279,7 +279,21 @@ fun BrowserScreen(
                                     viewModel.loadBrowserFiles(fileItem.path)
                                 } else if (fileItem.isVideo) {
                                     // Play video
-                                    val video = VideoItem(
+                                    val folderVideos = displayedFiles.filter { it.isVideo }.map { f ->
+                                        VideoItem(
+                                            id = f.path,
+                                            title = f.name.substringBeforeLast('.'),
+                                            path = f.path,
+                                            uriString = f.path,
+                                            durationMs = 0L,
+                                            sizeBytes = f.sizeBytes,
+                                            dateModified = f.dateModified / 1000,
+                                            folderName = File(f.path).parentFile?.name ?: "Folder",
+                                            folderPath = File(f.path).parent ?: "",
+                                            format = f.name.substringAfterLast('.').uppercase()
+                                        )
+                                    }
+                                    val video = folderVideos.find { it.id == fileItem.path } ?: VideoItem(
                                         id = fileItem.path,
                                         title = fileItem.name.substringBeforeLast('.'),
                                         path = fileItem.path,
@@ -291,7 +305,8 @@ fun BrowserScreen(
                                         folderPath = File(fileItem.path).parent ?: "",
                                         format = fileItem.name.substringAfterLast('.').uppercase()
                                     )
-                                    viewModel.navigateTo(ScreenRoute.Player(video = video))
+                                    val startIndex = folderVideos.indexOfFirst { it.id == video.id }.coerceAtLeast(0)
+                                    viewModel.navigateTo(ScreenRoute.Player(video = video, playlist = folderVideos, startIndex = startIndex))
                                 } else if (fileItem.isAudio) {
                                     // Play audio
                                     val audio = AudioItem(

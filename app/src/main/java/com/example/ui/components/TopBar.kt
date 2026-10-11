@@ -1,15 +1,23 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -141,6 +149,18 @@ fun EvaTopBar(
                             tint = TextPrimary
                         )
                     }
+                }
+
+                if (!canNavigateBack && title == "EvaPlayer") {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_eva_logo),
+                        contentDescription = "EvaPlayer Logo",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .padding(end = 10.dp)
+                            .size(26.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                    )
                 }
 
                 Text(
