@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 @Composable
 fun EvaPlayerTheme(
     themeMode: String = "Dark", // "Dark", "Light", "AMOLED"
-    accentColorName: String = "Green",
+    accentColorName: String = "White",
     content: @Composable () -> Unit
 ) {
     val accent = getAccentColor(accentColorName)
