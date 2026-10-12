@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,70 +17,133 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.FolderItem
 import com.example.data.model.VideoItem
 import com.example.ui.components.EvaTopBar
-import com.example.ui.components.VideoListCard
+import com.example.ui.components.FolderCard
+import com.example.ui.components.HistoryRowSection
+import com.example.ui.components.QuickActionRow
 import com.example.ui.theme.DarkBackground
+import com.example.ui.theme.GreenAccent
+import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.viewmodel.MainTab
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.ScreenRoute
 
 @Composable
-fun FavoritesScreen(
+fun FoldersScreen(
     viewModel: MainViewModel,
     modifier: Modifier = Modifier
 ) {
-    val displayedVideos by viewModel.displayedVideos.collectAsState()
-    val favoriteVideos = displayedVideos.filter { it.isFavorite }
+    val displayedFolders by viewModel.displayedFolders.collectAsState()
+    val historyVideos by viewModel.displayedHistoryVideos.collectAsState()
+    val isSearchOpen by viewModel.isSearchOpen.collectAsState()
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val sortMode by viewModel.sortMode.collectAsState()
 
-    Column(
+    val showHistory = historyVideos.isNotEmpty() && searchQuery.isEmpty()
+    val isEmpty = displayedFolders.isEmpty() && historyVideos.isEmpty()
+
+    // One single scrolling surface: the top bar and quick actions are list items,
+    // so pulling the list up moves the whole page together.
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(DarkBackground),
+        contentPadding = PaddingValues(bottom = 80.dp) // nav height (64dp) + 16dp
     ) {
-        EvaTopBar(
-            title = "Favorites",
-            canNavigateBack = true,
-            onNavigateBack = { viewModel.navigateBack() },
-            showSearchAndSort = false
-        )
+        // Top Bar
+        item(key = "top_bar") {
+            EvaTopBar(
+                title = "EvaPlayer",
+                isSearchOpen = isSearchOpen,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                onSearchToggle = { viewModel.setSearchOpen(it) },
+                sortMode = sortMode,
+                onSortModeChange = { viewModel.setSortMode(it) },
+                onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) }
+            )
+        }
 
-        if (favoriteVideos.isEmpty()) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 80.dp)
-            ) {
-                Text(
-                    text = "No favorite videos yet. Tap Favorite in any video menu.",
-                    color = TextSecondary,
-                    fontSize = 14.sp
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(16.dp)
-            ) {
-                items(favoriteVideos, key = { it.uriString }) { video ->
-                    VideoListCard(
-                        video = video,
-                        onClick = {
-                            viewModel.navigateTo(
-                                ScreenRoute.Player(
-                                    video = video,
-                                    playlist = favoriteVideos,
-                                    startIndex = favoriteVideos.indexOf(video)
-                                )
-                            )
-                        },
-                        onMenuClick = { viewModel.openActionSheet(video) },
-                        modifier = Modifier.padding(bottom = 10.dp)
+        // Quick-action grid directly under the title
+        item(key = "quick_actions") {
+            QuickActionRow(
+                onMusicClick = { viewModel.navigateTo(ScreenRoute.Music) },
+                onUrlStreamClick = { viewModel.navigateTo(ScreenRoute.UrlStream) },
+                onFileTransferClick = { viewModel.navigateTo(ScreenRoute.FileTransfer) },
+                onPlaylistsClick = { viewModel.navigateTo(ScreenRoute.Playlists) },
+                onFavoritesClick = { viewModel.navigateTo(ScreenRoute.Favorites) },
+                onHideVideosClick = { viewModel.navigateTo(ScreenRoute.HiddenVideos) },
+                onPrivacyClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) },
+                onStorageClick = { viewModel.navigateTo(ScreenRoute.Storage) }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        if (isEmpty) {
+            item(key = "empty") {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillParentMaxWidth()
+                        .padding(vertical = 80.dp)
+                ) {
+                    Text(
+                        text = if (searchQuery.isNotEmpty()) "No results found" else "No video folders found",
+                        color = TextSecondary,
+                        fontSize = 15.sp
                     )
                 }
+            }
+        } else {
+            // History Row
+            if (showHistory) {
+                item(key = "history") {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        HistoryRowSection(
+                            historyVideos = historyVideos,
+                            onVideoClick = { video ->
+                                viewModel.navigateTo(ScreenRoute.Player(video = video, playlist = historyVideos))
+                            },
+                            onClearHistory = { viewModel.clearPlaybackHistory() },
+                            onRemoveFromHistory = { video -> viewModel.removeFromHistory(video.uriString) },
+                            onPlayFromStart = { video ->
+                                viewModel.navigateTo(ScreenRoute.Player(video = video.copy(lastPositionMs = 0L), playlist = historyVideos))
+                            }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
+                }
+            }
+
+            // Section title
+            item(key = "folders_title") {
+                Text(
+                    text = "Folders (${displayedFolders.size})",
+                    color = TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                )
+            }
+
+            // Folder Cards
+            items(displayedFolders, key = { it.path }) { folder ->
+                FolderCard(
+                    folder = folder,
+                    onClick = {
+                        viewModel.navigateTo(ScreenRoute.FolderDetail(folder.name, folder.path))
+                    },
+                    onLongClick = {
+                        viewModel.hideFolder(folder.path)
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                )
             }
         }
     }
