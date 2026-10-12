@@ -3,10 +3,14 @@ package com.example
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,12 +26,16 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MusicScreen
 import com.example.ui.screens.PlaylistsScreen
 import com.example.ui.screens.PrivacySettingsScreen
+import com.example.ui.screens.StorageScreen
 import com.example.ui.screens.SubtitleSettingsScreen
 import com.example.ui.screens.UrlStreamScreen
 import com.example.ui.theme.EvaPlayerTheme
+import com.example.ui.components.VideoSheetsHost
+import com.example.ui.viewmodel.MainTab
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.ScreenRoute
 
+@OptIn(ExperimentalFoundationApi::class)
 class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
@@ -42,11 +50,27 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by viewModel.settings.collectAsState()
             val currentScreen by viewModel.currentScreen.collectAsState()
+            val selectedTab by viewModel.selectedTab.collectAsState()
+
+            // Back button: go to the previous screen instead of closing the app.
+            // (The player and the Browser tab handle back themselves.)
+            BackHandler(
+                enabled = currentScreen !is ScreenRoute.Player &&
+                    (currentScreen !is ScreenRoute.Main || selectedTab == MainTab.VIDEOS || selectedTab == MainTab.SETTINGS)
+            ) {
+                if (currentScreen !is ScreenRoute.Main) {
+                    viewModel.navigateBack()
+                } else {
+                    viewModel.selectTab(MainTab.FOLDERS)
+                }
+            }
 
             EvaPlayerTheme(
                 themeMode = settings.theme,
                 accentColorName = settings.accentColor
             ) {
+              // No stretch/lift overscroll effect, so the page never jumps while scrolling
+              CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
                 when (val route = currentScreen) {
                     is ScreenRoute.Main -> {
                         HomeScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
@@ -83,6 +107,9 @@ class MainActivity : ComponentActivity() {
                     is ScreenRoute.PrivacySettings -> {
                         PrivacySettingsScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                     }
+                    is ScreenRoute.Storage -> {
+                        StorageScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                    }
                     is ScreenRoute.Player -> {
                         EvaVideoPlayer(
                             initialVideo = route.video,
@@ -96,6 +123,9 @@ class MainActivity : ComponentActivity() {
                         HomeScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                     }
                 }
+                // Three-dot menus and dialogs work on every screen
+                VideoSheetsHost(viewModel = viewModel)
+              }
             }
         }
     }
