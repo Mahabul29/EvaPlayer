@@ -3,6 +3,7 @@ package com.example.data.repository
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Context
+import android.content.IntentSender
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
@@ -440,6 +441,31 @@ class MediaRepository(private val context: Context) {
             ) > 0
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /** Tries to delete every video directly. Returns (deleted, failed). */
+    suspend fun deleteVideos(videos: List<VideoItem>): Pair<List<VideoItem>, List<VideoItem>> {
+        val deleted = mutableListOf<VideoItem>()
+        val failed = mutableListOf<VideoItem>()
+        for (v in videos) {
+            if (deleteVideo(v)) deleted.add(v) else failed.add(v)
+        }
+        return Pair(deleted, failed)
+    }
+
+    /**
+     * Android 11+: one system confirmation dialog that deletes all given videos
+     * (needed for files this app does not own, e.g. from Telegram or MovieBox).
+     */
+    fun createDeleteRequest(videos: List<VideoItem>): IntentSender? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val uris = videos.map { Uri.parse(it.uriString) }.filter { it.scheme == "content" }
+        if (uris.isEmpty()) return null
+        return try {
+            MediaStore.createDeleteRequest(contentResolver, uris).intentSender
+        } catch (e: Exception) {
+            null
         }
     }
 
