@@ -45,64 +45,66 @@ fun FoldersScreen(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortMode by viewModel.sortMode.collectAsState()
 
-    Column(
+    val showHistory = historyVideos.isNotEmpty() && searchQuery.isEmpty()
+    val isEmpty = displayedFolders.isEmpty() && historyVideos.isEmpty()
+
+    // One single scrolling surface: the top bar and quick actions are list items,
+    // so pulling the list up moves the whole page together.
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground)
+            .background(DarkBackground),
+        contentPadding = PaddingValues(bottom = 80.dp) // nav height (64dp) + 16dp
     ) {
         // Top Bar
-        EvaTopBar(
-            title = "EvaPlayer",
-            isSearchOpen = isSearchOpen,
-            searchQuery = searchQuery,
-            onSearchQueryChange = { viewModel.setSearchQuery(it) },
-            onSearchToggle = { viewModel.setSearchOpen(it) },
-            sortMode = sortMode,
-            onSortModeChange = { viewModel.setSortMode(it) },
-            onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) }
-        )
+        item(key = "top_bar") {
+            EvaTopBar(
+                title = "EvaPlayer",
+                isSearchOpen = isSearchOpen,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                onSearchToggle = { viewModel.setSearchOpen(it) },
+                sortMode = sortMode,
+                onSortModeChange = { viewModel.setSortMode(it) },
+                onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) }
+            )
+        }
 
-        // Quick-action row directly under the title
-        QuickActionRow(
-            onMusicClick = { viewModel.navigateTo(ScreenRoute.Music) },
-            onUrlStreamClick = { viewModel.navigateTo(ScreenRoute.UrlStream) },
-            onFileTransferClick = { viewModel.navigateTo(ScreenRoute.FileTransfer) },
-            onPlaylistsClick = { viewModel.navigateTo(ScreenRoute.Playlists) },
-            onFavoritesClick = { viewModel.navigateTo(ScreenRoute.Favorites) },
-            onHideVideosClick = { viewModel.navigateTo(ScreenRoute.HiddenVideos) },
-            onPrivacyClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) },
-            onStorageClick = { viewModel.navigateTo(ScreenRoute.Storage) }
-        )
+        // Quick-action grid directly under the title
+        item(key = "quick_actions") {
+            QuickActionRow(
+                onMusicClick = { viewModel.navigateTo(ScreenRoute.Music) },
+                onUrlStreamClick = { viewModel.navigateTo(ScreenRoute.UrlStream) },
+                onFileTransferClick = { viewModel.navigateTo(ScreenRoute.FileTransfer) },
+                onPlaylistsClick = { viewModel.navigateTo(ScreenRoute.Playlists) },
+                onFavoritesClick = { viewModel.navigateTo(ScreenRoute.Favorites) },
+                onHideVideosClick = { viewModel.navigateTo(ScreenRoute.HiddenVideos) },
+                onPrivacyClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) },
+                onStorageClick = { viewModel.navigateTo(ScreenRoute.Storage) }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+        }
 
-        Spacer(modifier = Modifier.height(2.dp))
-
-        // Folders list with History Row at top
-        if (displayedFolders.isEmpty() && historyVideos.isEmpty()) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 80.dp)
-            ) {
-                Text(
-                    text = if (searchQuery.isNotEmpty()) "No results found" else "No video folders found",
-                    color = TextSecondary,
-                    fontSize = 15.sp
-                )
+        if (isEmpty) {
+            item(key = "empty") {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillParentMaxWidth()
+                        .padding(vertical = 80.dp)
+                ) {
+                    Text(
+                        text = if (searchQuery.isNotEmpty()) "No results found" else "No video folders found",
+                        color = TextSecondary,
+                        fontSize = 15.sp
+                    )
+                }
             }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    top = 8.dp,
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = 80.dp // nav height (64dp) + 16dp
-                )
-            ) {
-                // History Row at top
-                if (historyVideos.isNotEmpty() && searchQuery.isEmpty()) {
-                    item {
+            // History Row
+            if (showHistory) {
+                item(key = "history") {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                         HistoryRowSection(
                             historyVideos = historyVideos,
                             onVideoClick = { video ->
@@ -117,31 +119,31 @@ fun FoldersScreen(
                         Spacer(modifier = Modifier.height(16.dp))
                     }
                 }
+            }
 
-                // Section title
-                item {
-                    Text(
-                        text = "Folders (${displayedFolders.size})",
-                        color = TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(bottom = 12.dp)
-                    )
-                }
+            // Section title
+            item(key = "folders_title") {
+                Text(
+                    text = "Folders (${displayedFolders.size})",
+                    color = TextPrimary,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                )
+            }
 
-                // Folder Cards
-                items(displayedFolders, key = { it.path }) { folder ->
-                    FolderCard(
-                        folder = folder,
-                        onClick = {
-                            viewModel.navigateTo(ScreenRoute.FolderDetail(folder.name, folder.path))
-                        },
-                        onLongClick = {
-                            viewModel.hideFolder(folder.path)
-                        },
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
-                }
+            // Folder Cards
+            items(displayedFolders, key = { it.path }) { folder ->
+                FolderCard(
+                    folder = folder,
+                    onClick = {
+                        viewModel.navigateTo(ScreenRoute.FolderDetail(folder.name, folder.path))
+                    },
+                    onLongClick = {
+                        viewModel.hideFolder(folder.path)
+                    },
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                )
             }
         }
     }
