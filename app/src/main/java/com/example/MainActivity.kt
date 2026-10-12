@@ -65,6 +65,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Back while videos are selected just cancels the selection
+            val selectedUris by viewModel.selectedUris.collectAsState()
+            BackHandler(enabled = selectedUris.isNotEmpty()) { viewModel.clearSelection() }
+
             EvaPlayerTheme(
                 themeMode = settings.theme,
                 accentColorName = settings.accentColor
