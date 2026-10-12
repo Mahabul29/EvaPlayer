@@ -70,14 +70,14 @@ fun SegmentedProgressBar(
     val playedGradient = remember {
         Brush.horizontalGradient(
             listOf(
-                Color(0xFF00E676), // Green
-                Color(0xFF00B0FF)  // Cyan
+                Color(0xFFFFFFFF), // White
+                Color(0xFFE0E0E0)  // Light gray
             )
         )
     }
     val bufferedColor = remember { Color(0xFF555555) }
     val unplayedColor = remember { Color(0xFF333333) }
-    val highlightedSegmentColor = remember { Color(0xFF80E5FF) }
+    val highlightedSegmentColor = remember { Color(0xFFFFFFFF) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -245,7 +245,7 @@ fun SegmentedProgressBar(
                 center = Offset(thumbCenterX, centerY)
             )
             drawCircle(
-                color = Color(0xFF00E676),
+                color = Color(0xFFFFFFFF),
                 radius = thumbRadiusPx - 1.dp.toPx(),
                 center = Offset(thumbCenterX, centerY)
             )
