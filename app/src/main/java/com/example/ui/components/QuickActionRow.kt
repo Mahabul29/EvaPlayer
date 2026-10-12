@@ -59,93 +59,67 @@ fun QuickActionRow(
     onPrivacyClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scrollState = rememberScrollState()
-
     val actions = listOf(
         QuickActionItem("Music", Icons.Default.MusicNote, onMusicClick),
         QuickActionItem("URL Stream", Icons.Default.Link, onUrlStreamClick),
         QuickActionItem("File Transfer", Icons.Default.SwapHoriz, onFileTransferClick),
-        QuickActionItem("My Playlists", Icons.Default.PlaylistPlay, onPlaylistsClick),
+        QuickActionItem("Playlists", Icons.Default.PlaylistPlay, onPlaylistsClick),
         QuickActionItem("Favorites", Icons.Default.Favorite, onFavoritesClick),
         QuickActionItem("Hide Videos", Icons.Default.VisibilityOff, onHideVideosClick),
         QuickActionItem("Privacy", Icons.Default.Security, onPrivacyClick)
     )
+    val columns = 4
 
+    // Compact grid (like MX Player): all actions visible in one frame, no scrolling
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(96.dp)
-            .background(Color.Transparent)
+            .padding(horizontal = 4.dp, vertical = 4.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .horizontalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            actions.forEach { action ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clickable { action.onClick() }
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
+        actions.chunked(columns).forEach { rowItems ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                rowItems.forEach { action ->
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
-                            .size(52.dp)
-                            .clip(CircleShape)
-                            .background(DarkSurface)
+                            .weight(1f)
+                            .clickable { action.onClick() }
                     ) {
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = action.title,
-                            tint = GreenAccent,
-                            modifier = Modifier.size(26.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(DarkSurface)
+                        ) {
+                            Icon(
+                                imageVector = action.icon,
+                                contentDescription = action.title,
+                                tint = GreenAccent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(3.dp))
+
+                        Text(
+                            text = action.title,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = action.title,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
-            }
-        }
-
-        // Thin scroll indicator bar
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 48.dp, vertical = 2.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            val maxScroll = scrollState.maxValue.coerceAtLeast(1)
-            val scrollFraction = (scrollState.value.toFloat() / maxScroll.toFloat()).coerceIn(0f, 1f)
-
-            Box(
-                modifier = Modifier
-                    .width(48.dp)
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(1.dp))
-                    .background(ProgressTrackDark)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(20.dp)
-                        .height(2.dp)
-                        .padding(start = (scrollFraction * 28).dp)
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(GreenAccent)
-                )
+                repeat(columns - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
         }
     }
