@@ -70,10 +70,11 @@ fun FoldersScreen(
             onPlaylistsClick = { viewModel.navigateTo(ScreenRoute.Playlists) },
             onFavoritesClick = { viewModel.navigateTo(ScreenRoute.Favorites) },
             onHideVideosClick = { viewModel.navigateTo(ScreenRoute.HiddenVideos) },
-            onPrivacyClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) }
+            onPrivacyClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) },
+            onStorageClick = { viewModel.navigateTo(ScreenRoute.Storage) }
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         // Folders list with History Row at top
         if (displayedFolders.isEmpty() && historyVideos.isEmpty()) {
