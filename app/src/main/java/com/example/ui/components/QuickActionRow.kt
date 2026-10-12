@@ -28,6 +28,9 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +60,7 @@ fun QuickActionRow(
     onFavoritesClick: () -> Unit,
     onHideVideosClick: () -> Unit,
     onPrivacyClick: () -> Unit,
+    onStorageClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val actions = listOf(
@@ -66,7 +70,8 @@ fun QuickActionRow(
         QuickActionItem("Playlists", Icons.Default.PlaylistPlay, onPlaylistsClick),
         QuickActionItem("Favorites", Icons.Default.Favorite, onFavoritesClick),
         QuickActionItem("Hide Videos", Icons.Default.VisibilityOff, onHideVideosClick),
-        QuickActionItem("Privacy", Icons.Default.Security, onPrivacyClick)
+        QuickActionItem("Privacy", Icons.Default.Security, onPrivacyClick),
+        QuickActionItem("Storage", Icons.Default.Storage, onStorageClick)
     )
     val columns = 4
 
@@ -74,13 +79,13 @@ fun QuickActionRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp)
+            .padding(start = 4.dp, end = 4.dp, top = 0.dp, bottom = 2.dp)
     ) {
         actions.chunked(columns).forEach { rowItems ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 3.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 rowItems.forEach { action ->
@@ -88,28 +93,31 @@ fun QuickActionRow(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
                             .weight(1f)
-                            .clickable { action.onClick() }
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { action.onClick() }
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(36.dp)
                                 .clip(CircleShape)
-                                .background(DarkSurface)
+                                .background(Color(0xFF2A2A2A))
                         ) {
                             Icon(
                                 imageVector = action.icon,
                                 contentDescription = action.title,
-                                tint = GreenAccent,
-                                modifier = Modifier.size(22.dp)
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
 
                         Text(
                             text = action.title,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary,
                             maxLines = 1,
