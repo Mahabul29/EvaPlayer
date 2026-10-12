@@ -71,7 +71,7 @@ fun FolderCard(
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = "Folder",
-                        tint = if (folder.isReceived) GreenAccent else Color(0xFFFFB300),
+                        tint = if (folder.isReceived) GreenAccent else Color(0xFFE0E0E0),
                         modifier = Modifier.size(28.dp)
                     )
                 }
