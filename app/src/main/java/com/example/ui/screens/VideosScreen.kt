@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import com.example.ui.components.SelectionTopBar
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +55,8 @@ fun VideosScreen(
     modifier: Modifier = Modifier
 ) {
     val displayedVideos by viewModel.displayedVideos.collectAsState()
+    val selectedUris by viewModel.selectedUris.collectAsState()
+    val isSelecting = selectedUris.isNotEmpty()
     val isSearchOpen by viewModel.isSearchOpen.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortMode by viewModel.sortMode.collectAsState()
@@ -67,17 +70,26 @@ fun VideosScreen(
             .fillMaxSize()
             .background(DarkBackground)
     ) {
-        // Top Bar
-        EvaTopBar(
-            title = "EvaPlayer",
-            isSearchOpen = isSearchOpen,
-            searchQuery = searchQuery,
-            onSearchQueryChange = { viewModel.setSearchQuery(it) },
-            onSearchToggle = { viewModel.setSearchOpen(it) },
-            sortMode = sortMode,
-            onSortModeChange = { viewModel.setSortMode(it) },
-            onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) }
-        )
+        // Top Bar (swapped for the selection bar while videos are selected)
+        if (isSelecting) {
+            SelectionTopBar(
+                selectedCount = selectedUris.size,
+                totalCount = displayedVideos.size,
+                onClose = { viewModel.clearSelection() },
+                onSelectAll = { viewModel.selectAll(displayedVideos) }
+            )
+        } else {
+            EvaTopBar(
+                title = "EvaPlayer",
+                isSearchOpen = isSearchOpen,
+                searchQuery = searchQuery,
+                onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                onSearchToggle = { viewModel.setSearchOpen(it) },
+                sortMode = sortMode,
+                onSortModeChange = { viewModel.setSortMode(it) },
+                onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) }
+            )
+        }
 
         // Filter chips row with List/Grid toggle
         Row(
@@ -157,7 +169,11 @@ fun VideosScreen(
                     items(displayedVideos, key = { it.uriString }) { video ->
                         VideoGridCard(
                             video = video,
+                            isSelectionMode = isSelecting,
+                            isSelected = video.uriString in selectedUris,
+                            onLongClick = { viewModel.toggleSelection(video) },
                             onClick = {
+                                if (isSelecting) { viewModel.toggleSelection(video); return@VideoGridCard }
                                 viewModel.navigateTo(
                                     ScreenRoute.Player(
                                         video = video,
@@ -183,7 +199,11 @@ fun VideosScreen(
                     items(displayedVideos, key = { it.uriString }) { video ->
                         VideoListCard(
                             video = video,
+                            isSelectionMode = isSelecting,
+                            isSelected = video.uriString in selectedUris,
+                            onLongClick = { viewModel.toggleSelection(video) },
                             onClick = {
+                                if (isSelecting) { viewModel.toggleSelection(video); return@VideoListCard }
                                 viewModel.navigateTo(
                                     ScreenRoute.Player(
                                         video = video,
