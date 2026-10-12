@@ -1,6 +1,11 @@
 package com.example.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -20,6 +25,27 @@ fun VideoSheetsHost(viewModel: MainViewModel) {
     val renameVideo by viewModel.showRenameDialog.collectAsState()
     val addToPlaylistVideo by viewModel.showPlaylistAddDialog.collectAsState()
     val playlists by viewModel.playlists.collectAsState()
+    val showBulkDelete by viewModel.showBulkDeleteDialog.collectAsState()
+    val selectedUris by viewModel.selectedUris.collectAsState()
+    val deleteSender by viewModel.deleteRequestSender.collectAsState()
+
+    // System confirmation for deleting many videos at once (Android 11+)
+    val deleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        viewModel.onDeleteRequestResult(result.resultCode == Activity.RESULT_OK)
+    }
+    LaunchedEffect(deleteSender) {
+        deleteSender?.let { deleteLauncher.launch(IntentSenderRequest.Builder(it).build()) }
+    }
+
+    if (showBulkDelete) {
+        BulkDeleteConfirmDialog(
+            count = selectedUris.size,
+            onConfirm = { viewModel.confirmBulkDelete() },
+            onDismiss = { viewModel.dismissBulkDeleteDialog() }
+        )
+    }
 
     if (actionSheetVideo != null) {
         VideoActionBottomSheet(
