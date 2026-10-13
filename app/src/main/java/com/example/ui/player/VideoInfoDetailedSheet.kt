@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.model.VideoItem
+import com.example.ui.theme.DividerDark
 import com.example.ui.theme.TextPrimary
 
 private val InfoLabel = Color(0xFF8FA6D6)
@@ -80,5 +81,5 @@ private fun InfoRow(icon: ImageVector, label: String, value: String, last: Boole
             Text(value.ifBlank { "—" }, color = TextPrimary, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
     }
-    if (!last) HorizontalDivider(color = Color(0xFF1F3160))
+    if (!last) HorizontalDivider(color = DividerDark)
 }
