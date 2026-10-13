@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.FolderItem
+import com.example.ui.theme.DarkSurfaceElevated
+import com.example.ui.theme.DividerDark
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.GreenAccent
 import com.example.ui.theme.TextPrimary
@@ -43,12 +45,13 @@ fun FolderCard(
     folder: FolderItem,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMenuClick: () -> Unit = onLongClick
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, Color(0xFF1F3160)),
+        border = BorderStroke(1.dp, DividerDark.copy(alpha = 0.6f)),
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -70,7 +73,7 @@ fun FolderCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else Color(0xFF1B2B52))
+                        .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else DarkSurfaceElevated)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Folder,
@@ -126,7 +129,7 @@ fun FolderCard(
                 modifier = Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .clickable { onLongClick() }
+                    .clickable { onMenuClick() }
             )
         }
     }
