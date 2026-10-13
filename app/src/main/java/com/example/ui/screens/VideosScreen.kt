@@ -29,7 +29,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.example.ui.components.SelectionTopBar
+import com.example.ui.components.VideoSelectionTopBar
+import com.example.ui.components.SortBottomSheet
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.ui.theme.DarkSurfaceContainer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +70,7 @@ fun VideosScreen(
     val activeChip by viewModel.videoFilterChip.collectAsState()
 
     val chips = listOf("All", "Recent", "Favorites")
+    var showSortSheet by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -72,12 +79,7 @@ fun VideosScreen(
     ) {
         // Top Bar (swapped for the selection bar while videos are selected)
         if (isSelecting) {
-            SelectionTopBar(
-                selectedCount = selectedUris.size,
-                totalCount = displayedVideos.size,
-                onClose = { viewModel.clearSelection() },
-                onSelectAll = { viewModel.selectAll(displayedVideos) }
-            )
+            VideoSelectionTopBar(viewModel = viewModel, videos = displayedVideos)
         } else {
             EvaTopBar(
                 title = "EvaPlayer",
@@ -87,7 +89,8 @@ fun VideosScreen(
                 onSearchToggle = { viewModel.setSearchOpen(it) },
                 sortMode = sortMode,
                 onSortModeChange = { viewModel.setSortMode(it) },
-                onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) }
+                onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) },
+                onRefreshClick = { viewModel.refreshMedia() }
             )
         }
 
@@ -109,7 +112,7 @@ fun VideosScreen(
                         modifier = Modifier
                             .height(32.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (isSelected) GreenAccent else DarkSurface)
+                            .background(if (isSelected) GreenAccent else DarkSurfaceContainer)
                             .clickable { viewModel.setVideoFilterChip(chip) }
                             .padding(horizontal = 14.dp)
                     ) {
@@ -122,6 +125,18 @@ fun VideosScreen(
                         )
                     }
                 }
+            }
+
+            IconButton(
+                onClick = { showSortSheet = true },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.Sort,
+                    contentDescription = "Sort",
+                    tint = TextPrimary,
+                    modifier = Modifier.size(22.dp)
+                )
             }
 
             IconButton(
@@ -219,5 +234,13 @@ fun VideosScreen(
                 }
             }
         }
+    }
+
+    if (showSortSheet) {
+        SortBottomSheet(
+            current = sortMode,
+            onApply = { viewModel.setSortMode(it) },
+            onDismiss = { showSortSheet = false }
+        )
     }
 }
