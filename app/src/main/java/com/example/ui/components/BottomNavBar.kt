@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
@@ -58,7 +58,7 @@ fun EvaBottomNavBar(
     val items = listOf(
         NavTabItem(MainTab.FOLDERS, "Folders", Icons.Filled.Folder, Icons.Outlined.Folder),
         NavTabItem(MainTab.VIDEOS, "Videos", Icons.Filled.Videocam, Icons.Outlined.Videocam),
-        NavTabItem(MainTab.BROWSER, "Browser", Icons.Filled.FolderOpen, Icons.Outlined.FolderOpen),
+        NavTabItem(MainTab.FILE_SHARE, "File Share", Icons.Filled.Share, Icons.Outlined.Share),
         NavTabItem(MainTab.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
     )
 
@@ -94,16 +94,16 @@ fun EvaBottomNavBar(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .height(32.dp)
-                            .padding(horizontal = 12.dp)
+                            .height(34.dp)
+                            .padding(horizontal = 6.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (isSelected) GreenAccent.copy(alpha = 0.25f) else Color.Transparent)
+                            .background(if (isSelected) GreenAccent else Color.Transparent)
                             .padding(horizontal = 16.dp)
                     ) {
                         Icon(
                             imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
                             contentDescription = item.label,
-                            tint = if (isSelected) GreenAccent else TextSecondary,
+                            tint = if (isSelected) Color.White else TextSecondary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
