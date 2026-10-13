@@ -15,6 +15,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -44,7 +47,8 @@ fun FolderCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, Color(0xFF1F3160)),
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
@@ -66,12 +70,12 @@ fun FolderCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else Color(0xFF282828))
+                        .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else Color(0xFF1B2B52))
                 ) {
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = "Folder",
-                        tint = if (folder.isReceived) GreenAccent else Color(0xFFE0E0E0),
+                        tint = if (folder.isReceived) GreenAccent else Color(0xFF8FB8FF),
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -114,6 +118,16 @@ fun FolderCard(
                     modifier = Modifier.padding(top = 2.dp)
                 )
             }
+
+            Icon(
+                imageVector = Icons.Default.MoreVert,
+                contentDescription = "More",
+                tint = TextSecondary,
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .clickable { onLongClick() }
+            )
         }
     }
 }
