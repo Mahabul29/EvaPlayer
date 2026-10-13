@@ -198,7 +198,7 @@ fun SubtitleSettingsScreen(
                                     )
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = GreenAccent)
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = GreenAccent)
                         )
                     }
                 }
@@ -237,7 +237,7 @@ fun SubtitleSettingsScreen(
                                     )
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = GreenAccent)
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = GreenAccent)
                         )
                     }
                 }
