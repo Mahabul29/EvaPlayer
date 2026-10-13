@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 @Composable
 fun EvaPlayerTheme(
     themeMode: String = "Dark", // "Dark", "Light", "AMOLED"
-    accentColorName: String = "White",
+    accentColorName: String = "Blue",
     content: @Composable () -> Unit
 ) {
     val accent = getAccentColor(accentColorName)
@@ -19,7 +19,7 @@ fun EvaPlayerTheme(
     val colorScheme = when {
         isLight -> lightColorScheme(
             primary = accent,
-            onPrimary = Color.Black,
+            onPrimary = Color.White,
             primaryContainer = accent.copy(alpha = 0.2f),
             onPrimaryContainer = Color.Black,
             background = Color(0xFFF6F6F6),
@@ -32,7 +32,7 @@ fun EvaPlayerTheme(
         )
         isAmoled -> darkColorScheme(
             primary = accent,
-            onPrimary = Color.Black,
+            onPrimary = Color.White,
             primaryContainer = accent.copy(alpha = 0.2f),
             onPrimaryContainer = TextPrimary,
             background = AmoledBackground,
@@ -45,7 +45,7 @@ fun EvaPlayerTheme(
         )
         else -> darkColorScheme(
             primary = accent,
-            onPrimary = Color.Black,
+            onPrimary = Color.White,
             primaryContainer = accent.copy(alpha = 0.2f),
             onPrimaryContainer = TextPrimary,
             background = DarkBackground,
