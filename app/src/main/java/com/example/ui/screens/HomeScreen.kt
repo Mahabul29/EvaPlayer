@@ -108,7 +108,7 @@ fun HomeScreen(
             when (selectedTab) {
                 MainTab.FOLDERS -> FoldersScreen(viewModel = viewModel)
                 MainTab.VIDEOS -> VideosScreen(viewModel = viewModel)
-                MainTab.BROWSER -> BrowserScreen(viewModel = viewModel)
+                MainTab.FILE_SHARE -> FileTransferScreen(viewModel = viewModel)
                 MainTab.SETTINGS -> SettingsScreen(viewModel = viewModel)
             }
         }
