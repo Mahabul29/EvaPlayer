@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.DarkSurface
+import com.example.ui.theme.DarkSurfaceContainer
 import com.example.ui.theme.GreenAccent
 import com.example.ui.theme.ProgressTrackDark
 import com.example.ui.theme.TextPrimary
@@ -76,17 +77,17 @@ fun QuickActionRow(
     )
     val columns = 4
 
-    // Compact grid (like MX Player): all actions visible in one frame, no scrolling
+    // Compact MX-style grid: small dark pills with a coloured icon, label underneath
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 0.dp, bottom = 2.dp)
+            .padding(horizontal = 8.dp, vertical = 4.dp)
     ) {
         actions.chunked(columns).forEach { rowItems ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 5.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 rowItems.forEach { action ->
@@ -102,24 +103,25 @@ fun QuickActionRow(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(action.color)
+                                .width(54.dp)
+                                .height(36.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(DarkSurfaceContainer)
                         ) {
                             Icon(
                                 imageVector = action.icon,
                                 contentDescription = action.title,
-                                tint = Color.White,
-                                modifier = Modifier.size(24.dp)
+                                tint = action.color,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(2.dp))
+                        Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
                             text = action.title,
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Normal,
                             color = TextPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
