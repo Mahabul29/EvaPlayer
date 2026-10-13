@@ -23,7 +23,7 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlaylistPlay
 import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -48,7 +48,8 @@ import com.example.ui.theme.TextPrimary
 data class QuickActionItem(
     val title: String,
     val icon: ImageVector,
-    val onClick: () -> Unit
+    val onClick: () -> Unit,
+    val color: Color = Color(0xFF2F80FF)
 )
 
 @Composable
@@ -64,14 +65,14 @@ fun QuickActionRow(
     modifier: Modifier = Modifier
 ) {
     val actions = listOf(
-        QuickActionItem("Music", Icons.Default.MusicNote, onMusicClick),
-        QuickActionItem("URL Stream", Icons.Default.Link, onUrlStreamClick),
-        QuickActionItem("File Transfer", Icons.Default.SwapHoriz, onFileTransferClick),
-        QuickActionItem("Playlists", Icons.Default.PlaylistPlay, onPlaylistsClick),
-        QuickActionItem("Favorites", Icons.Default.Favorite, onFavoritesClick),
-        QuickActionItem("Hide Videos", Icons.Default.VisibilityOff, onHideVideosClick),
-        QuickActionItem("Privacy", Icons.Default.Security, onPrivacyClick),
-        QuickActionItem("Storage", Icons.Default.Storage, onStorageClick)
+        QuickActionItem("Music", Icons.Default.MusicNote, onMusicClick, Color(0xFFE91E63)),
+        QuickActionItem("URL Stream", Icons.Default.Link, onUrlStreamClick, Color(0xFF7C4DFF)),
+        QuickActionItem("File Transfer", Icons.Default.Wifi, onFileTransferClick, Color(0xFF1EA7FF)),
+        QuickActionItem("Playlists", Icons.Default.PlaylistPlay, onPlaylistsClick, Color(0xFF00C853)),
+        QuickActionItem("Favorites", Icons.Default.Favorite, onFavoritesClick, Color(0xFFFF3D57)),
+        QuickActionItem("Hide Videos", Icons.Default.VisibilityOff, onHideVideosClick, Color(0xFF5C6BC0)),
+        QuickActionItem("Privacy", Icons.Default.Security, onPrivacyClick, Color(0xFF2979FF)),
+        QuickActionItem("Storage", Icons.Default.Storage, onStorageClick, Color(0xFFFF9800))
     )
     val columns = 4
 
@@ -85,7 +86,7 @@ fun QuickActionRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 3.dp),
+                    .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 rowItems.forEach { action ->
@@ -101,15 +102,15 @@ fun QuickActionRow(
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF2A2A2A))
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(action.color)
                         ) {
                             Icon(
                                 imageVector = action.icon,
                                 contentDescription = action.title,
                                 tint = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(24.dp)
                             )
                         }
 
@@ -117,7 +118,7 @@ fun QuickActionRow(
 
                         Text(
                             text = action.title,
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimary,
                             maxLines = 1,
