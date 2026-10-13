@@ -115,7 +115,7 @@ fun VideosScreen(
                     ) {
                         Text(
                             text = chip,
-                            color = if (isSelected) Color.Black else TextPrimary,
+                            color = if (isSelected) Color.White else TextPrimary,
                             fontSize = 12.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1
