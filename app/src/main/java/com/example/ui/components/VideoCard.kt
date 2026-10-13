@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.model.VideoItem
+import com.example.ui.theme.DarkSurfaceContainer
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.GreenAccent
 import com.example.ui.theme.ProgressTrackDark
@@ -58,9 +59,9 @@ fun VideoListCard(
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) GreenAccent.copy(alpha = 0.18f) else DarkSurface
+            containerColor = if (isSelected) GreenAccent.copy(alpha = 0.18f) else Color.Transparent
         ),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -68,16 +69,16 @@ fun VideoListCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp),
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Thumbnail with Duration badge and 2dp resume bar
             Box(
                 modifier = Modifier
-                    .width(110.dp)
-                    .height(68.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF222222))
+                    .width(128.dp)
+                    .height(72.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(DarkSurfaceContainer)
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
@@ -97,8 +98,8 @@ fun VideoListCard(
                     Icon(
                         imageVector = Icons.Default.PlayArrow,
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.35f),
-                        modifier = Modifier.size(28.dp)
+                        tint = Color.White.copy(alpha = 0.25f),
+                        modifier = Modifier.size(26.dp)
                     )
                 }
 
@@ -154,7 +155,7 @@ fun VideoListCard(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    text = "${video.sizeFormatted} • ${video.format} • ${video.folderName}",
+                    text = "${video.sizeFormatted} • ${video.format}",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -203,7 +204,7 @@ fun VideoGridCard(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-                    .background(Color(0xFF222222))
+                    .background(DarkSurfaceContainer)
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
