@@ -171,7 +171,7 @@ fun PrivacySettingsScreen(
                                     }
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = GreenAccent)
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = GreenAccent)
                         )
                     }
                 }
@@ -214,7 +214,7 @@ fun PrivacySettingsScreen(
                                     )
                                 }
                             },
-                            colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = GreenAccent)
+                            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = GreenAccent)
                         )
                     }
                 }
