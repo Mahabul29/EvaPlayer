@@ -14,6 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.ui.theme.DarkSurfaceElevated
+import com.example.ui.viewmodel.ScreenRoute
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
@@ -87,13 +101,107 @@ fun SelectionTopBar(
     }
 }
 
+/**
+ * MX-style selection bar: "1 / 9 Selected", Play, Info (single item) and a 3-dot menu.
+ * [videos] is the list currently visible on screen (used for "Select all").
+ */
+@Composable
+fun VideoSelectionTopBar(
+    viewModel: MainViewModel,
+    videos: List<VideoItem>
+) {
+    val context = LocalContext.current
+    val selectedUris by viewModel.selectedUris.collectAsState()
+    val selected = remember(selectedUris, videos) { videos.filter { it.uriString in selectedUris } }
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Surface(
+        color = DarkSurface,
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(DarkSurface)
+            .statusBarsPadding()
+            .height(56.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { viewModel.clearSelection() }) {
+                Icon(Icons.Default.Close, contentDescription = "Cancel selection", tint = TextPrimary)
+            }
+            Text(
+                text = "${selectedUris.size} / ${videos.size} Selected",
+                color = TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = {
+                    val list = selected
+                    if (list.isNotEmpty()) {
+                        viewModel.navigateTo(ScreenRoute.Player(video = list.first(), playlist = list, startIndex = 0))
+                    }
+                }
+            ) {
+                Icon(Icons.Default.PlayArrow, contentDescription = "Play", tint = TextPrimary)
+            }
+            if (selected.size == 1) {
+                IconButton(onClick = { viewModel.openInfoSheet(selected.first()) }) {
+                    Icon(Icons.Default.Info, contentDescription = "Info", tint = TextPrimary)
+                }
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "More", tint = TextPrimary)
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    modifier = Modifier.background(DarkSurfaceElevated)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(if (selectedUris.size == videos.size) "Deselect all" else "Select all", color = TextPrimary) },
+                        onClick = { menuOpen = false; viewModel.selectAll(videos) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Share", color = TextPrimary) },
+                        onClick = { menuOpen = false; shareVideos(context, selected) }
+                    )
+                    if (selected.size == 1) {
+                        DropdownMenuItem(
+                            text = { Text("Rename", color = TextPrimary) },
+                            onClick = {
+                                menuOpen = false
+                                val v = selected.first()
+                                viewModel.clearSelection()
+                                viewModel.requestRenameVideo(v)
+                            }
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = Color(0xFFFF5252)) },
+                        onClick = { menuOpen = false; viewModel.requestBulkDelete() }
+                    )
+                }
+            }
+        }
+    }
+}
+
 /** Share / Delete bar shown at the bottom while videos are selected. */
 @Composable
 fun SelectionBottomBar(
     viewModel: MainViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    visibleVideos: List<VideoItem> = emptyList()
 ) {
     val context = LocalContext.current
+    val selectedUris by viewModel.selectedUris.collectAsState()
     Surface(
         color = DarkSurface,
         modifier = modifier
@@ -107,8 +215,21 @@ fun SelectionBottomBar(
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (visibleVideos.isNotEmpty()) {
+                SelectionAction(Icons.Default.SelectAll, "Select all", TextPrimary, Modifier.weight(1f)) {
+                    viewModel.selectAll(visibleVideos)
+                }
+            }
             SelectionAction(Icons.Default.Share, "Share", TextPrimary, Modifier.weight(1f)) {
                 shareVideos(context, viewModel.selectedVideos())
+            }
+            if (selectedUris.size == 1) {
+                SelectionAction(Icons.Default.Edit, "Rename", TextPrimary, Modifier.weight(1f)) {
+                    viewModel.selectedVideos().firstOrNull()?.let {
+                        viewModel.clearSelection()
+                        viewModel.requestRenameVideo(it)
+                    }
+                }
             }
             SelectionAction(Icons.Default.Delete, "Delete", Color(0xFFFF5252), Modifier.weight(1f)) {
                 viewModel.requestBulkDelete()
