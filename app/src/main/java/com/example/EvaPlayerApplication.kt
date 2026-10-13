@@ -4,12 +4,15 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
+import coil.ImageLoader
+import coil.ImageLoaderFactory
+import coil.decode.VideoFrameDecoder
 import com.example.data.db.EvaDatabase
 import com.example.data.repository.MediaRepository
 import com.example.data.repository.PlaybackRepository
 import com.example.data.repository.SettingsRepository
 
-class EvaPlayerApplication : Application() {
+class EvaPlayerApplication : Application(), ImageLoaderFactory {
 
     lateinit var database: EvaDatabase
         private set
@@ -32,6 +35,13 @@ class EvaPlayerApplication : Application() {
 
         createNotificationChannels()
     }
+
+    /** Lets Coil draw real thumbnails for video files (otherwise list tiles stay grey). */
+    override fun newImageLoader(): ImageLoader =
+        ImageLoader.Builder(this)
+            .components { add(VideoFrameDecoder.Factory()) }
+            .crossfade(true)
+            .build()
 
     private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
