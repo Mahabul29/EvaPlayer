@@ -47,12 +47,31 @@ import com.example.ui.theme.TextSecondary
 
 @Composable
 fun ScreenCastDialog(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = DarkSurface,
         icon = { Icon(Icons.Default.Cast, contentDescription = null, tint = GreenAccent) },
-        title = { Text("Cast video", color = TextPrimary, fontWeight = FontWeight.Bold) },
-        text = { Text("To cast, connect your phone and the receiving device to the same Wi-Fi network, then use your device's Cast controls.", color = TextSecondary) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK", color = GreenAccent) } }
+        title = { Text("Cast screen", color = TextPrimary, fontWeight = FontWeight.Bold) },
+        text = { Text("Connect your phone and the TV / receiver to the same Wi-Fi network, then pick the device in your phone's Cast settings.", color = TextSecondary) },
+        confirmButton = {
+            TextButton(onClick = {
+                try {
+                    context.startActivity(
+                        android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } catch (e: Exception) {
+                    try {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)
+                                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) { }
+                }
+                onDismiss()
+            }) { Text("Open Cast settings", color = GreenAccent) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Close", color = TextSecondary) } }
     )
 }
