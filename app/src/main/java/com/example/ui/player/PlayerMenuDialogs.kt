@@ -3,6 +3,7 @@ package com.example.ui.player
 import android.graphics.Bitmap
 import android.os.Environment
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -352,12 +354,24 @@ fun PlayerMenuSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = DarkSurface,
+        containerColor = Color.Transparent,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
         dragHandle = null
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0xF2222732), Color(0xF012151C))
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    color = Color(0xFF8EA7D6).copy(alpha = 0.20f),
+                    shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)
+                )
                 .padding(vertical = 16.dp)
         ) {
             Text(
@@ -368,7 +382,7 @@ fun PlayerMenuSheet(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
             )
 
-            HorizontalDivider(color = DividerDark, modifier = Modifier.padding(vertical = 8.dp))
+            HorizontalDivider(color = Color.White.copy(alpha = 0.10f), modifier = Modifier.padding(vertical = 8.dp))
 
             PlayerOptionRow(
                 icon = Icons.Default.Subtitles,
