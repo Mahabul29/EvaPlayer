@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.model.VideoItem
+import com.example.ui.theme.DarkSurfaceContainer
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.GreenAccent
 import com.example.ui.theme.ProgressTrackDark
@@ -134,7 +135,7 @@ fun HistoryVideoCard(
                     .fillMaxWidth()
                     .height(76.dp)
                     .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                    .background(Color(0xFF222222))
+                    .background(DarkSurfaceContainer)
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
