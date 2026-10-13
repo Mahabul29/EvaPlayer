@@ -67,17 +67,23 @@ class TransferClient(private val context: Context) {
         conn.readTimeout = 30000
 
         try {
-            val receivedDir = File(
+            // Prefer Movies/EvaPlayer/Received; fall back to the app's own folder if the system refuses writes
+            val publicDir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
                 "EvaPlayer/Received"
             )
-            if (!receivedDir.exists()) {
-                receivedDir.mkdirs()
+            val fileName = if (fileItem.format.isBlank()) fileItem.title else "${fileItem.title}.${fileItem.format.lowercase()}"
+            var destinationFile = File(publicDir, fileName)
+            val outputStream: FileOutputStream = try {
+                publicDir.mkdirs()
+                FileOutputStream(destinationFile)
+            } catch (e: Exception) {
+                val fallbackDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "Received")
+                fallbackDir.mkdirs()
+                destinationFile = File(fallbackDir, fileName)
+                FileOutputStream(destinationFile)
             }
-
-            val destinationFile = File(receivedDir, "${fileItem.title}.${fileItem.format.lowercase()}")
             val inputStream = BufferedInputStream(conn.inputStream)
-            val outputStream = FileOutputStream(destinationFile)
 
             val totalBytes = if (conn.contentLengthLong > 0) conn.contentLengthLong else fileItem.sizeBytes
             var bytesReadTotal = 0L
