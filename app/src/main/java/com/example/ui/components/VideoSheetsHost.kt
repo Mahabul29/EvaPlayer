@@ -39,6 +39,42 @@ fun VideoSheetsHost(viewModel: MainViewModel) {
         deleteSender?.let { deleteLauncher.launch(IntentSenderRequest.Builder(it).build()) }
     }
 
+    // ---- Folder 3-dot menu (Move / Delete / Share / Rename) ----
+    val folderSheet by viewModel.folderSheet.collectAsState()
+    val folderRename by viewModel.folderRenameTarget.collectAsState()
+    val folderMove by viewModel.folderMoveTarget.collectAsState()
+    val allFolders by viewModel.displayedFolders.collectAsState()
+
+    folderSheet?.let { folder ->
+        FolderActionBottomSheet(
+            folder = folder,
+            onDismiss = { viewModel.closeFolderSheet() },
+            onMove = { viewModel.requestFolderMove(folder) },
+            onDelete = { viewModel.requestFolderDelete(folder) },
+            onShare = {
+                viewModel.closeFolderSheet()
+                shareVideos(context, viewModel.videosInFolder(folder))
+            },
+            onRename = { viewModel.requestFolderRename(folder) },
+            onHide = { viewModel.hideFolderFromSheet(folder) }
+        )
+    }
+    folderRename?.let { folder ->
+        FolderRenameDialog(
+            folder = folder,
+            onConfirm = { viewModel.confirmFolderRename(folder, it) },
+            onDismiss = { viewModel.dismissFolderRename() }
+        )
+    }
+    folderMove?.let { folder ->
+        FolderMoveDialog(
+            folder = folder,
+            destinations = allFolders.filter { it.path != folder.path && it.path.startsWith("/") },
+            onSelect = { viewModel.confirmFolderMove(folder, it) },
+            onDismiss = { viewModel.dismissFolderMove() }
+        )
+    }
+
     if (showBulkDelete) {
         BulkDeleteConfirmDialog(
             count = selectedUris.size,
