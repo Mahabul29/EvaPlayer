@@ -179,7 +179,11 @@ class MainActivity : ComponentActivity() {
         val data = intent.data
         if (action == Intent.ACTION_VIEW && data != null) {
             val urlString = data.toString()
-            val filename = data.lastPathSegment ?: "External Video"
+            // The Koyeb link sends the real file name in the "title" extra (S.title in the intent URI)
+            val extraTitle = intent.getStringExtra("title")
+                ?: intent.getStringExtra(Intent.EXTRA_TITLE)
+                ?: intent.getStringExtra("S.title")
+            val filename = if (!extraTitle.isNullOrBlank()) extraTitle else (data.lastPathSegment ?: "External Video")
             val video = VideoItem(
                 id = urlString,
                 title = filename,
@@ -190,10 +194,14 @@ class MainActivity : ComponentActivity() {
                 dateModified = System.currentTimeMillis() / 1000,
                 folderName = "External",
                 folderPath = "external",
-                format = filename.substringAfterLast('.', "MP4").uppercase(),
+                format = filename.substringAfterLast('.', "").let { ext ->
+                    if (ext.length in 2..4 && ext.all { it.isLetterOrDigit() }) ext.uppercase() else "MKV"
+                },
                 isStream = urlString.startsWith("http://") || urlString.startsWith("https://")
             )
             viewModel.navigateTo(ScreenRoute.Player(video = video))
+            // Do not replay the same link when the Activity is recreated (e.g. language change)
+            setIntent(Intent())
         }
     }
 }
