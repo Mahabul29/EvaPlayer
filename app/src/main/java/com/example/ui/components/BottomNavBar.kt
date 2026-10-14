@@ -17,11 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DividerDark
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.ui.theme.GreenAccent
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -56,10 +59,10 @@ fun EvaBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val items = listOf(
-        NavTabItem(MainTab.FOLDERS, "Folders", Icons.Filled.Folder, Icons.Outlined.Folder),
-        NavTabItem(MainTab.VIDEOS, "Videos", Icons.Filled.Videocam, Icons.Outlined.Videocam),
-        NavTabItem(MainTab.FILE_SHARE, "File Share", Icons.Filled.Share, Icons.Outlined.Share),
-        NavTabItem(MainTab.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
+        NavTabItem(MainTab.FOLDERS, stringResource(R.string.tab_folders), Icons.Filled.Folder, Icons.Outlined.Folder),
+        NavTabItem(MainTab.VIDEOS, stringResource(R.string.tab_videos), Icons.Filled.Image, Icons.Outlined.Image),
+        NavTabItem(MainTab.FILE_SHARE, stringResource(R.string.tab_file_share), Icons.Filled.Share, Icons.Outlined.Share),
+        NavTabItem(MainTab.SETTINGS, stringResource(R.string.tab_settings), Icons.Filled.Settings, Icons.Outlined.Settings)
     )
 
     Surface(
@@ -103,7 +106,7 @@ fun EvaBottomNavBar(
                         Icon(
                             imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
                             contentDescription = item.label,
-                            tint = if (isSelected) Color.White else TextSecondary,
+                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else TextSecondary,
                             modifier = Modifier.size(24.dp)
                         )
                     }
