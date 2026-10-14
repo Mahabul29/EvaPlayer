@@ -2,33 +2,30 @@
     <string name="app_name">EvaPlayer</string>
 
     <!-- Tabs -->
-    <string name="tab_folders">Folders</string>
-    <string name="tab_videos">Videos</string>
-    <string name="tab_file_share">File Share</string>
-    <string name="tab_settings">Settings</string>
+    <string name="tab_folders">फ़ोल्डर</string>
+    <string name="tab_videos">वीडियो</string>
+    <string name="tab_file_share">फ़ाइल शेयर</string>
+    <string name="tab_settings">सेटिंग्स</string>
 
     <!-- Home / player -->
-    <string name="recently_played">Recently Played</string>
-    <string name="continue_watching">CONTINUE</string>
-    <string name="resume">Resume</string>
-    <string name="resume_from">Resume from</string>
-    <string name="start_over">Start Over</string>
-    <string name="close">Close</string>
+    <string name="recently_played">हाल ही में चलाए गए</string>
+    <string name="continue_watching">जारी रखें</string>
+    <string name="resume">फिर शुरू करें</string>
+    <string name="resume_from">यहाँ से जारी रखें:</string>
+    <string name="start_over">शुरू से देखें</string>
+    <string name="close">बंद करें</string>
 
     <!-- File share / QR -->
-    <string name="scan_qr">Scan QR Code</string>
-    <string name="scan_qr_hint">Point the camera at the QR code on the sender\'s phone</string>
-    <string name="camera_permission_needed">Camera permission is needed to scan the QR code.</string>
-    <string name="grant_permission">Allow camera</string>
+    <string name="scan_qr">QR कोड स्कैन करें</string>
+    <string name="scan_qr_hint">भेजने वाले के फ़ोन पर दिख रहे QR कोड की ओर कैमरा करें</string>
+    <string name="camera_permission_needed">QR कोड स्कैन करने के लिए कैमरे की अनुमति चाहिए।</string>
+    <string name="grant_permission">कैमरे की अनुमति दें</string>
 
     <!-- Settings -->
-    <string name="section_appearance">APPEARANCE</string>
-    <string name="section_audio">AUDIO</string>
-    <string name="section_screen">SCREEN</string>
-    <string name="theme">Theme</string>
-    <string name="theme_sub">App color styling</string>
-    <string name="accent_color">Accent Color</string>
-    <string name="accent_color_sub">Primary interface color</string>
-    <string name="display_language">Display Language</string>
-    <string name="display_language_sub">App language preference</string>
-    <string name="default_audio_language">Default Audio Language</string>
+    <string name="section_appearance">दिखावट</string>
+    <string name="section_audio">ऑडियो</string>
+    <string name="section_screen">स्क्रीन</string>
+    <string name="theme">थीम</string>
+    <string name="theme_sub">ऐप का रंग-रूप</string>
+    <string name="accent_color">एक्सेंट रंग</string>
+    <string name="accent_color_sub">मुख्य इंटरफ़ेस रंग</string>
