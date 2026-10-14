@@ -45,6 +45,11 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: MainViewModel by viewModels()
 
+    // Apply the saved display language (English / Bangla / Hindi) to this Activity.
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(LocaleHelper.wrap(newBase, LocaleHelper.savedCode(newBase)))
+    }
+
     private val mediaPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) {
@@ -70,6 +75,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by viewModel.settings.collectAsState()
+            // If the chosen language differs from the one this screen was built with, rebuild it.
+            androidx.compose.runtime.LaunchedEffect(settings.displayLanguage) {
+                val wanted = LocaleHelper.codeFor(settings.displayLanguage)
+                if (LocaleHelper.savedCode(this@MainActivity) != wanted) {
+                    LocaleHelper.save(this@MainActivity, settings.displayLanguage)
+                    recreate()
+                }
+            }
             val currentScreen by viewModel.currentScreen.collectAsState()
             val selectedTab by viewModel.selectedTab.collectAsState()
 
