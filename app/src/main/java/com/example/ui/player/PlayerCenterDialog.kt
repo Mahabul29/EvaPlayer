@@ -27,7 +27,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.window.Dialog
+import com.example.R
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.GreenAccent
@@ -44,29 +46,29 @@ fun PlayerCenterDialog(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.88f).dp
+    val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.8f).dp
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             color = DarkSurface,
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(16.dp),
             tonalElevation = 6.dp,
             modifier = Modifier
-                .fillMaxWidth(0.88f)
-                .widthIn(max = 400.dp)
+                .fillMaxWidth(0.62f)
+                .widthIn(max = 320.dp)
                 .heightIn(max = maxHeight)
         ) {
-            Column(modifier = Modifier.padding(top = 18.dp, bottom = 6.dp)) {
+            Column(modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)) {
                 Text(
                     text = title,
                     color = TextPrimary,
-                    fontSize = 18.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 22.dp)
+                    modifier = Modifier.padding(horizontal = 18.dp)
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -82,7 +84,7 @@ fun PlayerCenterDialog(
                     horizontalArrangement = Arrangement.End
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Close", color = GreenAccent, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.close), color = GreenAccent, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     }
                 }
             }
@@ -111,7 +113,7 @@ fun PlayerChoiceRow(
         )
         Spacer(Modifier.width(6.dp))
         Column(Modifier.weight(1f)) {
-            Text(label, color = TextPrimary, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(label, color = TextPrimary, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (subtitle != null) Text(subtitle, color = TextSecondary, fontSize = 11.sp)
         }
     }
