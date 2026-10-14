@@ -5,6 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 @Composable
 fun EvaPlayerTheme(
@@ -13,13 +14,19 @@ fun EvaPlayerTheme(
     content: @Composable () -> Unit
 ) {
     val accent = getAccentColor(accentColorName)
+    // Publish the chosen accent so every screen that uses GreenAccent picks it up.
+    // Set during composition (not in a SideEffect) so the first frame is already correct.
+    AccentState.color = accent
+    AccentState.colorDark = accent.copy(
+        red = accent.red * 0.7f, green = accent.green * 0.7f, blue = accent.blue * 0.7f
+    )
     val isAmoled = themeMode.equals("AMOLED", ignoreCase = true)
     val isLight = themeMode.equals("Light", ignoreCase = true)
 
     val colorScheme = when {
         isLight -> lightColorScheme(
             primary = accent,
-            onPrimary = Color.White,
+            onPrimary = if (accent.luminance() > 0.6f) Color.Black else Color.White,
             primaryContainer = accent.copy(alpha = 0.2f),
             onPrimaryContainer = Color.Black,
             background = Color(0xFFF6F6F6),
@@ -32,7 +39,7 @@ fun EvaPlayerTheme(
         )
         isAmoled -> darkColorScheme(
             primary = accent,
-            onPrimary = Color.White,
+            onPrimary = if (accent.luminance() > 0.6f) Color.Black else Color.White,
             primaryContainer = accent.copy(alpha = 0.2f),
             onPrimaryContainer = TextPrimary,
             background = AmoledBackground,
@@ -45,7 +52,7 @@ fun EvaPlayerTheme(
         )
         else -> darkColorScheme(
             primary = accent,
-            onPrimary = Color.White,
+            onPrimary = if (accent.luminance() > 0.6f) Color.Black else Color.White,
             primaryContainer = accent.copy(alpha = 0.2f),
             onPrimaryContainer = TextPrimary,
             background = DarkBackground,
