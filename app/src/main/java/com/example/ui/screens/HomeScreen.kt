@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
@@ -48,6 +49,9 @@ fun HomeScreen(
     val renameVideo by viewModel.showRenameDialog.collectAsState()
     val addToPlaylistVideo by viewModel.showPlaylistAddDialog.collectAsState()
     val playlists by viewModel.playlists.collectAsState()
+
+    val folderSheet by viewModel.folderSheet.collectAsState()
+    val sheetOpen = actionSheetVideo != null || infoSheetVideo != null || folderSheet != null
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -89,6 +93,9 @@ fun HomeScreen(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.example.ui.components.LocalSheetOpen provides sheetOpen
+    ) {
     Scaffold(
         bottomBar = {
             EvaBottomNavBar(
@@ -105,13 +112,23 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
+            val historyForPopup by viewModel.displayedHistoryVideos.collectAsState()
             when (selectedTab) {
                 MainTab.FOLDERS -> FoldersScreen(viewModel = viewModel)
                 MainTab.VIDEOS -> VideosScreen(viewModel = viewModel)
                 MainTab.FILE_SHARE -> FileTransferScreen(viewModel = viewModel)
                 MainTab.SETTINGS -> SettingsScreen(viewModel = viewModel)
             }
+            // Quick-resume pop-up on the right edge, shown once per app launch
+            com.example.ui.components.RecentPlayedPopup(
+                lastVideo = historyForPopup.firstOrNull(),
+                onResume = { video ->
+                    viewModel.navigateTo(ScreenRoute.Player(video = video, playlist = historyForPopup))
+                },
+                modifier = Modifier.align(Alignment.CenterEnd)
+            )
         }
+    }
     }
 
     // Video Action Bottom Sheet
