@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -54,6 +55,9 @@ import com.example.ui.viewmodel.SortMode
  *  - The 3-dot menu holds Sort by (opens the PLAYit-style sheet), Refresh and Settings.
  *  - Sub screens: back arrow + title.
  */
+/** True while a bottom sheet / drawer is open; the top bar hides itself so it never shows through. */
+val LocalSheetOpen = androidx.compose.runtime.compositionLocalOf { false }
+
 @Composable
 fun EvaTopBar(
     title: String = "EvaPlayer",
@@ -74,6 +78,7 @@ fun EvaTopBar(
     var showSortSheet by remember { mutableStateOf(false) }
     var showCastDialog by remember { mutableStateOf(false) }
 
+    val sheetOpen = LocalSheetOpen.current
     Surface(
         color = DarkSurface,
         modifier = Modifier
@@ -81,6 +86,7 @@ fun EvaTopBar(
             .background(DarkSurface)
             .statusBarsPadding()
             .height(56.dp)
+            .alpha(if (sheetOpen) 0f else 1f)
     ) {
         if (isSearchOpen) {
             Row(
