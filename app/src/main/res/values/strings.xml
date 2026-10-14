@@ -1,11 +1,34 @@
 <resources>
     <string name="app_name">EvaPlayer</string>
+
+    <!-- Tabs -->
     <string name="tab_folders">Folders</string>
     <string name="tab_videos">Videos</string>
     <string name="tab_file_share">File Share</string>
     <string name="tab_settings">Settings</string>
+
+    <!-- Home / player -->
     <string name="recently_played">Recently Played</string>
-    <string name="scan_qr">Scan QR Code</string>
+    <string name="continue_watching">CONTINUE</string>
     <string name="resume">Resume</string>
+    <string name="resume_from">Resume from</string>
     <string name="start_over">Start Over</string>
-</resources>
+    <string name="close">Close</string>
+
+    <!-- File share / QR -->
+    <string name="scan_qr">Scan QR Code</string>
+    <string name="scan_qr_hint">Point the camera at the QR code on the sender\'s phone</string>
+    <string name="camera_permission_needed">Camera permission is needed to scan the QR code.</string>
+    <string name="grant_permission">Allow camera</string>
+
+    <!-- Settings -->
+    <string name="section_appearance">APPEARANCE</string>
+    <string name="section_audio">AUDIO</string>
+    <string name="section_screen">SCREEN</string>
+    <string name="theme">Theme</string>
+    <string name="theme_sub">App color styling</string>
+    <string name="accent_color">Accent Color</string>
+    <string name="accent_color_sub">Primary interface color</string>
+    <string name="display_language">Display Language</string>
+    <string name="display_language_sub">App language preference</string>
+    <string name="default_audio_language">Default Audio Language</string>
