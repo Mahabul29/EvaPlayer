@@ -5,6 +5,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -170,15 +172,52 @@ fun FolderMoveDialog(
     onSelect: (FolderItem) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var creating by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var newName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = DarkSurface,
         title = { Text("Move \"${folder.name}\" to…", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
+            Column {
+            // Create a brand-new target folder (next to the current folder) and move straight into it
+            if (creating) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = newName,
+                    onValueChange = { newName = it.filter { c -> c != '/' } },
+                    label = { Text("New folder name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { creating = false; newName = "" }) { Text("Cancel", color = TextSecondary) }
+                    TextButton(
+                        enabled = newName.isNotBlank(),
+                        onClick = {
+                            val parent = java.io.File(folder.path).parentFile?.absolutePath ?: folder.path
+                            val path = "$parent/${newName.trim()}"
+                            onSelect(FolderItem(path = path, name = newName.trim(), videoCount = 0, totalSizeBytes = 0L))
+                        }
+                    ) { Text("Create & move", color = GreenAccent, fontWeight = FontWeight.Bold) }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { creating = true }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.CreateNewFolder, null, tint = GreenAccent)
+                    Spacer(Modifier.width(12.dp))
+                    Text("New folder…", color = GreenAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             if (destinations.isEmpty()) {
                 Text("No other folder available.", color = TextSecondary)
             } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
                     items(destinations, key = { it.path }) { dest ->
                         Row(
                             modifier = Modifier
@@ -197,6 +236,7 @@ fun FolderMoveDialog(
                         }
                     }
                 }
+            }
             }
         },
         confirmButton = {},
