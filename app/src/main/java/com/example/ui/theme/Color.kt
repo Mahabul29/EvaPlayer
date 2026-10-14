@@ -1,10 +1,24 @@
 package com.example.ui.theme
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 
+/**
+ * Live accent colour. EvaPlayerTheme updates it whenever the user picks a new accent in Settings.
+ * Because it is Compose snapshot state, every composable that reads [GreenAccent] recomposes
+ * automatically, so the old hard-coded blue is replaced everywhere without touching call sites.
+ */
+object AccentState {
+    var color: Color by mutableStateOf(Color(0xFF2F80FF))
+    var colorDark: Color by mutableStateOf(Color(0xFF1B5FD1))
+}
+
 // Default EvaPlayer Theme Colors
-val GreenAccent = Color(0xFF2F80FF)
-val GreenAccentDark = Color(0xFF1B5FD1)
+/** Name kept for compatibility; this now returns the accent the user chose (see [AccentState]). */
+val GreenAccent: Color get() = AccentState.color
+val GreenAccentDark: Color get() = AccentState.colorDark
 val DarkBackground = Color(0xFF0F1117)
 val DarkSurface = Color(0xFF161922)
 val DarkSurfaceContainer = Color(0xFF1E222D)
@@ -32,6 +46,7 @@ val AccentPink = Color(0xFFFF4081)
 
 fun getAccentColor(name: String): Color {
     return when (name.lowercase()) {
+        "white" -> AccentWhite
         "green" -> AccentGreen
         "purple" -> AccentPurple
         "blue" -> AccentBlue
