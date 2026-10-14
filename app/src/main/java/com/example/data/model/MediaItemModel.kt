@@ -65,7 +65,9 @@ data class FolderItem(
     val totalSizeBytes: Long,
     val isHidden: Boolean = false,
     val isReceived: Boolean = false,
-    val receivedCount: Int = 0
+    val receivedCount: Int = 0,
+    val latestModified: Long = 0L,
+    val totalDurationMs: Long = 0L
 ) {
     val sizeFormatted: String
         get() {
