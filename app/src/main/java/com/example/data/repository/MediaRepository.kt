@@ -305,28 +305,28 @@ class MediaRepository(private val context: Context) {
     }
 
     suspend fun deleteVideo(video: VideoItem): Boolean = withContext(Dispatchers.IO) {
-        try {
-            if (video.path.startsWith("http")) return@withContext true
-            val file = File(video.path)
-            if (file.exists()) {
-                val deleted = file.delete()
-                if (deleted) {
-                    contentResolver.delete(
-                        Uri.parse(video.uriString),
-                        null,
-                        null
-                    )
-                    return@withContext true
-                }
-            }
-            contentResolver.delete(
-                Uri.parse(video.uriString),
-                null,
-                null
-            ) > 0
+        if (video.path.startsWith("http")) return@withContext true
+        val uri = Uri.parse(video.uriString)
+        // 1) Ask MediaStore to delete the row (and the file with it). Works for files this app
+        //    created/owns, or when the app holds all-files access.
+        val rowsDeleted = try {
+            contentResolver.delete(uri, null, null)
+        } catch (e: SecurityException) {
+            0 // not our file on Android 10+: needs the system confirmation dialog
         } catch (e: Exception) {
-            false
+            0
         }
+        // 2) Fall back to deleting the raw file (legacy storage / all-files access).
+        val file = File(video.path)
+        val fileGone = if (file.exists()) {
+            try { file.delete() } catch (e: Exception) { false }
+        } else true
+        val ok = fileGone && (rowsDeleted > 0 || !file.exists())
+        if (ok && rowsDeleted == 0) {
+            // File is gone but MediaStore still lists it: re-scan so the stale row disappears.
+            android.media.MediaScannerConnection.scanFile(context, arrayOf(video.path), null, null)
+        }
+        ok
     }
 
     /** Tries to delete every video directly. Returns (deleted, failed). */
@@ -349,6 +349,22 @@ class MediaRepository(private val context: Context) {
         if (uris.isEmpty()) return null
         return try {
             MediaStore.createDeleteRequest(contentResolver, uris).intentSender
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Android 10 only: deleting a file we don't own throws RecoverableSecurityException.
+     * Returns the system "allow this app to delete" prompt for it (retry the delete if approved).
+     */
+    fun legacyDeletePrompt(video: VideoItem): IntentSender? {
+        if (Build.VERSION.SDK_INT != Build.VERSION_CODES.Q) return null
+        return try {
+            contentResolver.delete(Uri.parse(video.uriString), null, null)
+            null
+        } catch (e: android.app.RecoverableSecurityException) {
+            e.userAction.actionIntent.intentSender
         } catch (e: Exception) {
             null
         }
