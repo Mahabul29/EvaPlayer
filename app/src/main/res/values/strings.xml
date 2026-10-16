@@ -32,3 +32,9 @@
     <string name="display_language">Display Language</string>
     <string name="display_language_sub">App language preference</string>
     <string name="default_audio_language">Default Audio Language</string>
+    <string name="default_audio_language_sub">Preferred multi-audio track</string>
+    <string name="audio_boost">Audio Boost</string>
+    <string name="audio_boost_sub">Amplify volume up to 200%</string>
+    <string name="audio_delay">Audio Delay</string>
+    <string name="audio_delay_sub">Sync audio with video delay</string>
+</resources>
