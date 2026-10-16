@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">EvaPlayer</string>
+
+    <!-- Tabs -->
+    <string name="tab_folders">ফোল্ডার</string>
+    <string name="tab_videos">ভিডিও</string>
+    <string name="tab_file_share">ফাইল শেয়ার</string>
+    <string name="tab_settings">সেটিংস</string>
+
+    <!-- Home / player -->
+    <string name="recently_played">সম্প্রতি চালানো</string>
+    <string name="continue_watching">চালিয়ে যান</string>
+    <string name="resume">আবার শুরু করুন</string>
+    <string name="resume_from">এখান থেকে চালিয়ে যান:</string>
+    <string name="start_over">প্রথম থেকে দেখুন</string>
+    <string name="close">বন্ধ করুন</string>
+
+    <!-- File share / QR -->
+    <string name="scan_qr">QR কোড স্ক্যান করুন</string>
+    <string name="scan_qr_hint">প্রেরকের ফোনের QR কোডের দিকে ক্যামেরা ধরুন</string>
+    <string name="camera_permission_needed">QR কোড স্ক্যান করতে ক্যামেরার অনুমতি দরকার।</string>
+    <string name="grant_permission">ক্যামেরার অনুমতি দিন</string>
+
+    <!-- Settings -->
+    <string name="section_appearance">চেহারা</string>
+    <string name="section_audio">অডিও</string>
+    <string name="section_screen">স্ক্রিন</string>
+    <string name="theme">থিম</string>
+    <string name="theme_sub">অ্যাপের রং ও ধরন</string>
+    <string name="accent_color">অ্যাকসেন্ট রং</string>
+    <string name="accent_color_sub">প্রধান ইন্টারফেসের রং</string>
