@@ -37,6 +37,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.decode.VideoFrameDecoder
+import coil.request.videoFrameMillis
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import coil.request.ImageRequest
 import com.example.data.model.VideoItem
 import com.example.ui.theme.DarkSurfaceContainer
@@ -80,28 +87,7 @@ fun VideoListCard(
                     .clip(RoundedCornerShape(10.dp))
                     .background(DarkSurfaceContainer)
             ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(video.uriString.ifEmpty { video.path })
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = video.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                // Fallback play icon watermark
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.25f),
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
+                VideoThumbnail(video)
 
                 // Duration badge
                 Box(
@@ -206,15 +192,7 @@ fun VideoGridCard(
                     .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                     .background(DarkSurfaceContainer)
             ) {
-                AsyncImage(
-                    model = ImageRequest.Builder(LocalContext.current)
-                        .data(video.uriString.ifEmpty { video.path })
-                        .crossfade(true)
-                        .build(),
-                    contentDescription = video.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                VideoThumbnail(video)
 
                 if (isSelectionMode) {
                     SelectionIndicator(
@@ -311,4 +289,41 @@ private fun SelectionIndicator(isSelected: Boolean, modifier: Modifier = Modifie
         tint = if (isSelected) GreenAccent else Color.White.copy(alpha = 0.8f),
         modifier = modifier.size(24.dp)
     )
+}
+
+/**
+ * Real video-frame thumbnail. Uses Coil's VideoFrameDecoder explicitly so it works even if the
+ * app-wide ImageLoader isn't picked up, grabs a frame ~1s in (frame 0 is often black), and only
+ * shows the play-icon placeholder while loading or if no frame could be decoded.
+ */
+@Composable
+fun VideoThumbnail(video: VideoItem, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var loaded by remember(video.uriString) { mutableStateOf(false) }
+    val data: Any = video.uriString.ifEmpty { video.path }
+    Box(modifier = modifier.fillMaxSize()) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(data)
+                .decoderFactory(VideoFrameDecoder.Factory())
+                .videoFrameMillis(1000)
+                .memoryCacheKey("thumb:${video.uriString.ifEmpty { video.path }}")
+                .crossfade(true)
+                .build(),
+            contentDescription = video.title,
+            contentScale = ContentScale.Crop,
+            onState = { loaded = it is AsyncImagePainter.State.Success },
+            modifier = Modifier.fillMaxSize()
+        )
+        if (!loaded) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.25f),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+    }
 }
