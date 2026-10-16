@@ -29,12 +29,3 @@
     <string name="theme_sub">অ্যাপের রং ও ধরন</string>
     <string name="accent_color">অ্যাকসেন্ট রং</string>
     <string name="accent_color_sub">প্রধান ইন্টারফেসের রং</string>
-    <string name="display_language">ভাষা</string>
-    <string name="display_language_sub">অ্যাপের ভাষা বেছে নিন</string>
-    <string name="default_audio_language">ডিফল্ট অডিও ভাষা</string>
-    <string name="default_audio_language_sub">পছন্দের অডিও ট্র্যাক</string>
-    <string name="audio_boost">অডিও বুস্ট</string>
-    <string name="audio_boost_sub">শব্দ ২০০% পর্যন্ত বাড়ান</string>
-    <string name="audio_delay">অডিও ডিলে</string>
-    <string name="audio_delay_sub">অডিও ও ভিডিওর সময় মেলান</string>
-</resources>
