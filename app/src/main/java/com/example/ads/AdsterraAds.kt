@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.MutableContextWrapper
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -50,6 +51,8 @@ object AdsterraConfig {
     const val MAX_FEED_ADS = 5
 
     // ---- Data savers ----
+    /** true = ads load ONLY on unmetered Wi-Fi; on mobile data no ad is requested at all (0 data). */
+    const val ADS_ONLY_ON_WIFI = true
     /** An ad stops all network use this long after it loaded (kills auto-refresh / ad videos). */
     const val FREEZE_AFTER_MS = 15_000L
     /** Max different in-feed ads loaded per app session (each is downloaded only once). */
@@ -79,6 +82,17 @@ fun <T> withAdSlots(items: List<T>, every: Int, maxAds: Int = AdsterraConfig.MAX
         }
     }
     return out
+}
+
+/** True when ads may use the current connection (always true if ADS_ONLY_ON_WIFI is off). */
+private fun adsAllowedOnNetwork(ctx: Context): Boolean {
+    if (!AdsterraConfig.ADS_ONLY_ON_WIFI) return true
+    return try {
+        val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        cm.activeNetwork != null && !cm.isActiveNetworkMetered
+    } catch (_: Exception) {
+        false
+    }
 }
 
 private val BLOCKED_MEDIA = listOf(
@@ -229,6 +243,8 @@ fun AdsterraBanner(
     slotKey: String? = null
 ) {
     if (!AdsterraConfig.ENABLED) return
+    val appCtx = androidx.compose.ui.platform.LocalContext.current
+    if (!remember(slotKey, format) { adsAllowedOnNetwork(appCtx) }) return
     if (slotKey != null && !remember(slotKey) { AdWebViewPool.canShow(slotKey) }) return
 
     val html = remember(format) {
