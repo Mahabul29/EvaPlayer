@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -152,7 +153,11 @@ fun VideoListCard(
             if (isSelectionMode) {
                 SelectionIndicator(isSelected, Modifier.padding(horizontal = 12.dp))
             } else {
-                IconButton(onClick = onMenuClick) {
+                // 3-dot menu sits a little below the title/size block (like the reference design)
+                IconButton(
+                    onClick = onMenuClick,
+                    modifier = Modifier.offset(y = 16.dp)
+                ) {
                     Icon(
                         imageVector = Icons.Default.MoreVert,
                         contentDescription = "Options",
