@@ -63,6 +63,9 @@ object AdsterraConfig {
     /** Ads appear this long after their screen opens, so the app starts without ad traffic. */
     const val AD_DELAY_MS = 4_000L
 
+    /** Ads load one after another, this far apart (never all at once). */
+    const val AD_GAP_MS = 3_000L
+
     /** Inside a folder: 4 videos, small ad, 4 videos, small ad ... */
     const val FOLDER_VIDEO_EVERY = 4
     const val FOLDER_VIDEO_MAX_ADS = 20
@@ -91,10 +94,12 @@ fun <T> withAdSlots(items: List<T>, every: Int, maxAds: Int = AdsterraConfig.MAX
 
 /** True when ads may use the current connection (always true if ADS_ONLY_ON_WIFI is off). */
 private fun adsAllowedOnNetwork(ctx: Context): Boolean {
-    if (!AdsterraConfig.ADS_ONLY_ON_WIFI) return true
     return try {
         val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        cm.activeNetwork != null && !cm.isActiveNetworkMetered
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        if (!caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+        if (AdsterraConfig.ADS_ONLY_ON_WIFI) !cm.isActiveNetworkMetered else true
     } catch (_: Exception) {
         false
     }
@@ -104,7 +109,31 @@ private val BLOCKED_MEDIA = listOf(
     ".mp4", ".webm", ".m3u8", ".mpd", ".mov", ".avi", ".mkv", ".flv", ".m4s", ".mp3", ".ogg", ".wav", ".m4a"
 )
 
+/** Hands out load times so ads start one by one instead of all together. */
+private object AdScheduler {
+    private val appStart = android.os.SystemClock.elapsedRealtime()
+    private var nextFree = 0L
+
+    @Synchronized
+    fun reserveDelay(): Long {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val start = maxOf(now, appStart + AdsterraConfig.AD_DELAY_MS, nextFree)
+        nextFree = start + AdsterraConfig.AD_GAP_MS
+        return start - now
+    }
+}
+
 private val lifecycleObservers = WeakHashMap<WebView, LifecycleEventObserver>()
+
+/** Called when an ad fails to load (offline, DNS, timeout) so its slot can collapse. */
+private val failCallbacks = WeakHashMap<WebView, () -> Unit>()
+private val failedViews = WeakHashMap<WebView, Boolean>()
+
+private fun isNetworkFailure(code: Int) = code in listOf(
+    WebViewClient.ERROR_HOST_LOOKUP, WebViewClient.ERROR_CONNECT,
+    WebViewClient.ERROR_TIMEOUT, WebViewClient.ERROR_IO,
+    WebViewClient.ERROR_UNKNOWN, WebViewClient.ERROR_FAILED_SSL_HANDSHAKE
+)
 
 private fun Context.findLifecycleOwner(): LifecycleOwner? {
     var c: Context? = this
@@ -164,6 +193,19 @@ private fun createAdWebView(ctx: Context, html: String): WebView {
         // Reuse downloaded ad scripts/images from earlier launches instead of fetching again.
         settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
         webViewClient = object : WebViewClient() {
+            // Never show Chrome's "Webpage not available" page: hide the ad slot instead.
+            override fun onReceivedError(
+                view: WebView, request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                if (isNetworkFailure(error.errorCode)) {
+                    failedViews[view] = true
+                    view.stopLoading()
+                    view.loadUrl("about:blank")
+                    failCallbacks[view]?.invoke()
+                }
+            }
+
             // Never download video/audio streams inside an ad.
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val path = request.url.path?.lowercase() ?: return null
@@ -219,7 +261,13 @@ private object AdWebViewPool {
 
     fun release(key: String, view: WebView) {
         detachLifecycle(view.context, view)
+        failCallbacks.remove(view)
         (view.parent as? ViewGroup)?.removeView(view)
+        if (failedViews.remove(view) == true) {
+            loadedKeys.remove(key)
+            view.destroy()
+            return
+        }
         view.onPause()
         // Drop the Activity reference so a cached view can't leak it.
         (view.context as? MutableContextWrapper)?.baseContext = view.context.applicationContext
@@ -263,11 +311,16 @@ fun AdsterraBanner(
     }
     androidx.compose.runtime.LaunchedEffect(slotKey, format) {
         if (!ready) {
-            kotlinx.coroutines.delay(AdsterraConfig.AD_DELAY_MS)
+            kotlinx.coroutines.delay(AdScheduler.reserveDelay())
             ready = true
         }
     }
     if (!ready) return
+
+    var failed by androidx.compose.runtime.remember(slotKey, format) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    if (failed) return
 
     val html = remember(format) {
         """
@@ -290,8 +343,21 @@ fun AdsterraBanner(
         """.trimIndent()
     }
 
+    // Fade in slowly instead of popping in.
+    var visible by androidx.compose.runtime.remember(slotKey, format) {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+    androidx.compose.runtime.LaunchedEffect(slotKey, format) { visible = true }
+    val fade by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(1200),
+        label = "adFade"
+    )
+
     Box(
-        modifier = modifier.then(if (fillWidth) Modifier.fillMaxWidth() else Modifier),
+        modifier = modifier
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+            .graphicsLayer { alpha = fade },
         contentAlignment = Alignment.Center
     ) {
         // Outer box has the (scaled) size the layout sees; the WebView keeps the real
@@ -310,15 +376,17 @@ fun AdsterraBanner(
                     scaleY = scale
                 },
             factory = { ctx ->
-                if (slotKey != null) {
+                val v = if (slotKey != null) {
                     AdWebViewPool.obtain(ctx, slotKey, html)
                 } else {
                     createAdWebView(ctx, html).also { attachLifecycle(ctx, it) }
                 }
+                failCallbacks[v] = { failed = true }
+                v
             },
             onRelease = {
                 if (slotKey != null) AdWebViewPool.release(slotKey, it)
-                else { detachLifecycle(it.context, it); it.destroy() }
+                else { detachLifecycle(it.context, it); failCallbacks.remove(it); it.destroy() }
             }
         )
         }
