@@ -100,6 +100,12 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 80.dp)
         ) {
+            item(key = "ad_rect") {
+                com.example.ads.AdsterraBanner(
+                    format = com.example.ads.AdsterraFormat.RECT_300x250,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
             // === APPEARANCE ===
             item { SectionHeader(stringResource(R.string.section_appearance)) }
             item {
