@@ -90,6 +90,7 @@ fun FoldersScreen(
             com.example.ads.AdsterraBanner(
                 format = com.example.ads.AdsterraFormat.RECT_300x250,
                 scale = 0.8f,
+                slotKey = "fixed_home_top",
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }
