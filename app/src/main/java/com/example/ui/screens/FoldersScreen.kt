@@ -48,29 +48,30 @@ fun FoldersScreen(
     val showHistory = historyVideos.isNotEmpty() && searchQuery.isEmpty()
     val isEmpty = displayedFolders.isEmpty() && historyVideos.isEmpty()
 
-    // One single scrolling surface: the top bar and quick actions are list items,
-    // so pulling the list up moves the whole page together.
-    LazyColumn(
+    // Header stays pinned at the top; only the content below it scrolls.
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(DarkBackground),
+            .background(DarkBackground)
+    ) {
+    EvaTopBar(
+        title = "EvaPlayer",
+        isSearchOpen = isSearchOpen,
+        searchQuery = searchQuery,
+        onSearchQueryChange = { viewModel.setSearchQuery(it) },
+        onSearchToggle = { viewModel.setSearchOpen(it) },
+        sortMode = sortMode,
+        onSortModeChange = { viewModel.setSortMode(it) },
+        onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) },
+        onRefreshClick = { viewModel.refreshMedia() }
+    )
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f),
         contentPadding = PaddingValues(bottom = 80.dp) // nav height (64dp) + 16dp
     ) {
-        // Top Bar
-        item(key = "top_bar") {
-            EvaTopBar(
-                title = "EvaPlayer",
-                isSearchOpen = isSearchOpen,
-                searchQuery = searchQuery,
-                onSearchQueryChange = { viewModel.setSearchQuery(it) },
-                onSearchToggle = { viewModel.setSearchOpen(it) },
-                sortMode = sortMode,
-                onSortModeChange = { viewModel.setSortMode(it) },
-                onSettingsClick = { viewModel.selectTab(MainTab.SETTINGS) },
-                onRefreshClick = { viewModel.refreshMedia() }
-            )
-        }
-
         // Quick-action grid directly under the title
         item(key = "quick_actions") {
             QuickActionRow(
@@ -171,5 +172,6 @@ fun FoldersScreen(
                 }
             }
         }
+    }
     }
 }
