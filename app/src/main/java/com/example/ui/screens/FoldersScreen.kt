@@ -71,13 +71,6 @@ fun FoldersScreen(
             )
         }
 
-        item(key = "ad_rect") {
-            com.example.ads.AdsterraBanner(
-                format = com.example.ads.AdsterraFormat.RECT_300x250,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-        }
-
         // Quick-action grid directly under the title
         item(key = "quick_actions") {
             QuickActionRow(
@@ -90,7 +83,15 @@ fun FoldersScreen(
                 onPrivacyClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) },
                 onStorageClick = { viewModel.navigateTo(ScreenRoute.Storage) }
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(2.dp))
+        }
+
+        item(key = "ad_rect") {
+            com.example.ads.AdsterraBanner(
+                format = com.example.ads.AdsterraFormat.RECT_300x250,
+                scale = 0.8f,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
         }
 
         if (isEmpty) {
