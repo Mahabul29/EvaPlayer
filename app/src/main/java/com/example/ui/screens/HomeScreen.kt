@@ -25,6 +25,7 @@ import com.example.ui.components.AddToPlaylistDialog
 import com.example.ui.components.DeleteConfirmDialog
 import com.example.ui.components.EvaBottomNavBar
 import com.example.ui.components.RenameDialog
+import com.example.ui.components.UpdatePrompt
 import com.example.ui.components.VideoActionBottomSheet
 import com.example.ui.components.VideoInfoBottomSheet
 import com.example.ui.components.shareVideoFile
@@ -132,6 +133,9 @@ fun HomeScreen(
         }
     }
     }
+
+    // Pop-up when a newer GitHub release is available
+    UpdatePrompt()
 
     // Video Action Bottom Sheet
     if (actionSheetVideo != null) {
