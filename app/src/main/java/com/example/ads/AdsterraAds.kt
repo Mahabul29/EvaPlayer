@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -57,6 +59,9 @@ object AdsterraConfig {
     const val FREEZE_AFTER_MS = 10_000L
     /** Max different in-feed ads loaded per app session (each is downloaded only once). */
     const val MAX_FEED_LOADS = 6
+
+    /** Ads appear this long after their screen opens, so the app starts without ad traffic. */
+    const val AD_DELAY_MS = 4_000L
 
     /** Inside a folder: 4 videos, small ad, 4 videos, small ad ... */
     const val FOLDER_VIDEO_EVERY = 4
@@ -200,6 +205,9 @@ private object AdWebViewPool {
     fun canShow(key: String): Boolean =
         key.startsWith("fixed_") || key in loadedKeys || loadedKeys.size < AdsterraConfig.MAX_FEED_LOADS
 
+    /** True when this ad was already loaded earlier (shown instantly, no new download). */
+    fun isCached(key: String): Boolean = key in cache
+
     fun obtain(ctx: Context, key: String, html: String): WebView {
         val view = cache.remove(key)?.also { cached ->
             (cached.context as? MutableContextWrapper)?.baseContext = ctx
@@ -248,6 +256,18 @@ fun AdsterraBanner(
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     if (!remember(slotKey, format) { adsAllowedOnNetwork(appCtx) }) return
     if (slotKey != null && !remember(slotKey) { AdWebViewPool.canShow(slotKey) }) return
+
+    // Slow pop-up: wait AD_DELAY_MS before the ad is created, unless it is already cached.
+    var ready by androidx.compose.runtime.remember(slotKey, format) {
+        androidx.compose.runtime.mutableStateOf(slotKey != null && AdWebViewPool.isCached(slotKey))
+    }
+    androidx.compose.runtime.LaunchedEffect(slotKey, format) {
+        if (!ready) {
+            kotlinx.coroutines.delay(AdsterraConfig.AD_DELAY_MS)
+            ready = true
+        }
+    }
+    if (!ready) return
 
     val html = remember(format) {
         """
