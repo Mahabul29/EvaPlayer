@@ -103,6 +103,7 @@ fun SettingsScreen(
             item(key = "ad_rect") {
                 com.example.ads.AdsterraBanner(
                     format = com.example.ads.AdsterraFormat.RECT_300x250,
+                    slotKey = "fixed_settings_top",
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
