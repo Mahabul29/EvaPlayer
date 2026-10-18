@@ -52,9 +52,9 @@ object AdsterraConfig {
 
     // ---- Data savers ----
     /** true = ads load ONLY on unmetered Wi-Fi; on mobile data no ad is requested at all (0 data). */
-    const val ADS_ONLY_ON_WIFI = true
+    const val ADS_ONLY_ON_WIFI = false
     /** An ad stops all network use this long after it loaded (kills auto-refresh / ad videos). */
-    const val FREEZE_AFTER_MS = 15_000L
+    const val FREEZE_AFTER_MS = 10_000L
     /** Max different in-feed ads loaded per app session (each is downloaded only once). */
     const val MAX_FEED_LOADS = 6
 
@@ -195,8 +195,10 @@ private object AdWebViewPool {
     private val cache = LinkedHashMap<String, WebView>()
     private val loadedKeys = HashSet<String>()
 
+    // Fixed ads (top of Folders, Settings, File Transfer) are always allowed and cached too,
+    // so leaving and re-opening a screen never downloads them again.
     fun canShow(key: String): Boolean =
-        key in loadedKeys || loadedKeys.size < AdsterraConfig.MAX_FEED_LOADS
+        key.startsWith("fixed_") || key in loadedKeys || loadedKeys.size < AdsterraConfig.MAX_FEED_LOADS
 
     fun obtain(ctx: Context, key: String, html: String): WebView {
         val view = cache.remove(key)?.also { cached ->
@@ -214,8 +216,8 @@ private object AdWebViewPool {
         // Drop the Activity reference so a cached view can't leak it.
         (view.context as? MutableContextWrapper)?.baseContext = view.context.applicationContext
         cache[key] = view
-        // MAX_FEED_LOADS == cache size, so nothing is evicted (= nothing is re-downloaded).
-        while (cache.size > AdsterraConfig.MAX_FEED_LOADS) {
+        // Cache is big enough for every allowed ad, so nothing is evicted (= nothing re-downloaded).
+        while (cache.size > AdsterraConfig.MAX_FEED_LOADS + 3) {
             val eldest = cache.keys.first()
             cache.remove(eldest)?.destroy()
         }
