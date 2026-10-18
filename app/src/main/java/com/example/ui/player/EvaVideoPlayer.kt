@@ -374,6 +374,26 @@ fun EvaVideoPlayer(
         }
     }
 
+    // Hydration break: when the user pauses, show a reminder + ad after a short moment
+    var showHydrationBreak by remember { mutableStateOf(false) }
+    var hydrationDismissed by remember { mutableStateOf(false) }
+    LaunchedEffect(exoPlayer) {
+        var pausedForMs = 0
+        while (true) {
+            val userPaused = !exoPlayer.playWhenReady &&
+                exoPlayer.playbackState == Player.STATE_READY
+            if (userPaused) {
+                pausedForMs += 200
+                if (pausedForMs >= 1000 && !hydrationDismissed) showHydrationBreak = true
+            } else {
+                pausedForMs = 0
+                showHydrationBreak = false
+                hydrationDismissed = false
+            }
+            delay(200)
+        }
+    }
+
     // Periodically save history position
     LaunchedEffect(currentPositionMs) {
         if (currentPositionMs > 2000L && currentPositionMs % 5000L < 250L) {
@@ -1027,6 +1047,21 @@ fun EvaVideoPlayer(
                     }
                 }
             }
+        }
+
+        // Hydration break pop-up (on top of everything in the player)
+        if (showHydrationBreak && !isLocked) {
+            HydrationBreakOverlay(
+                landscape = constraints.maxWidth > constraints.maxHeight,
+                onResume = {
+                    showHydrationBreak = false
+                    exoPlayer.play()
+                },
+                onClose = {
+                    hydrationDismissed = true
+                    showHydrationBreak = false
+                }
+            )
         }
     }
 
