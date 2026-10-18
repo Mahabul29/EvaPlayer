@@ -164,7 +164,7 @@ fun FoldersScreen(
                             },
                             onLongClick = { viewModel.openFolderSheet(folder) },
                             onMenuClick = { viewModel.openFolderSheet(folder) },
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                         )
                     }
                     is com.example.ads.FeedEntry.AdSlot ->
