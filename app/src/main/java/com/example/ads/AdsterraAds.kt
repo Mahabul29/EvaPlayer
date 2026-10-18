@@ -1,11 +1,14 @@
 package com.example.ads
 
 import android.annotation.SuppressLint
+import android.content.Context
+import android.content.MutableContextWrapper
 import android.view.ViewGroup
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredSize
@@ -30,6 +33,94 @@ object AdsterraConfig {
     const val ENABLED = true
     // Base URL used as the page origin for the ad script (any https URL works).
     const val BASE_URL = "https://www.highrevenueformat.com/"
+
+    /** In-feed ads: one ad after every N items, and never more than MAX per list (saves data). */
+    const val FOLDER_EVERY = 4
+    const val VIDEO_EVERY = 8
+    const val MAX_FEED_ADS = 5
+
+    /** Inside a folder: video, video, small ad, video, video, small ad ... */
+    const val FOLDER_VIDEO_EVERY = 2
+    const val FOLDER_VIDEO_MAX_ADS = 20
+}
+
+/** A list row: either a real item or an in-feed ad slot. */
+sealed class FeedEntry<out T> {
+    data class Item<T>(val value: T) : FeedEntry<T>()
+    data class AdSlot(val index: Int) : FeedEntry<Nothing>()
+}
+
+/** Inserts an ad slot after every [every] items (max [AdsterraConfig.MAX_FEED_ADS]). */
+fun <T> withAdSlots(items: List<T>, every: Int, maxAds: Int = AdsterraConfig.MAX_FEED_ADS): List<FeedEntry<T>> {
+    if (!AdsterraConfig.ENABLED || every <= 0) return items.map { FeedEntry.Item(it) }
+    val out = ArrayList<FeedEntry<T>>(items.size + maxAds)
+    var ads = 0
+    items.forEachIndexed { i, item ->
+        out.add(FeedEntry.Item(item))
+        // Skip an ad right after the very last item so the list doesn't end on one.
+        if ((i + 1) % every == 0 && i != items.lastIndex && ads < maxAds) {
+            out.add(FeedEntry.AdSlot(ads++))
+        }
+    }
+    return out
+}
+
+/**
+ * Keeps a few ad WebViews alive so scrolling an ad out of view and back does NOT
+ * download it again. Views are detached (not destroyed) on release; oldest are destroyed.
+ */
+private object AdWebViewPool {
+    private const val MAX_CACHED = 4
+    private val cache = LinkedHashMap<String, WebView>()
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun obtain(ctx: Context, key: String, html: String): WebView {
+        cache.remove(key)?.let { cached ->
+            (cached.context as? MutableContextWrapper)?.baseContext = ctx
+            cached.onResume()
+            return cached
+        }
+        val wrapper = MutableContextWrapper(ctx)
+        return WebView(wrapper).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setBackgroundColor(0)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.setSupportMultipleWindows(false)
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            webViewClient = WebViewClient()
+            loadDataWithBaseURL(AdsterraConfig.BASE_URL, html, "text/html", "utf-8", null)
+        }
+    }
+
+    fun release(key: String, view: WebView) {
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.onPause()
+        // Drop the Activity reference so a cached view can't leak it.
+        (view.context as? MutableContextWrapper)?.baseContext = view.context.applicationContext
+        cache[key] = view
+        while (cache.size > MAX_CACHED) {
+            val eldest = cache.keys.first()
+            cache.remove(eldest)?.destroy()
+        }
+    }
+}
+
+/** In-feed ad shown between list items. Only composed when scrolled into view. */
+@Composable
+fun InFeedAd(slotKey: String, modifier: Modifier = Modifier, small: Boolean = false) {
+    AdsterraBanner(
+        format = if (small) AdsterraFormat.BANNER_320x50 else AdsterraFormat.RECT_300x250,
+        scale = if (small) 1f else 0.8f,
+        slotKey = slotKey,
+        modifier = modifier.padding(vertical = 6.dp)
+    )
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -38,7 +129,8 @@ fun AdsterraBanner(
     format: AdsterraFormat,
     modifier: Modifier = Modifier,
     scale: Float = 1f,
-    fillWidth: Boolean = true
+    fillWidth: Boolean = true,
+    slotKey: String? = null
 ) {
     if (!AdsterraConfig.ENABLED) return
 
@@ -83,24 +175,28 @@ fun AdsterraBanner(
                     scaleY = scale
                 },
             factory = { ctx ->
-                WebView(ctx).apply {
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    setBackgroundColor(0)
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.setSupportMultipleWindows(false)
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    webViewClient = WebViewClient()
-                    loadDataWithBaseURL(AdsterraConfig.BASE_URL, html, "text/html", "utf-8", null)
+                if (slotKey != null) {
+                    AdWebViewPool.obtain(ctx, slotKey, html)
+                } else {
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        setBackgroundColor(0)
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        settings.setSupportMultipleWindows(false)
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        webViewClient = WebViewClient()
+                        loadDataWithBaseURL(AdsterraConfig.BASE_URL, html, "text/html", "utf-8", null)
+                    }
                 }
             },
-            onRelease = { it.destroy() }
+            onRelease = { if (slotKey != null) AdWebViewPool.release(slotKey, it) else it.destroy() }
         )
         }
     }
