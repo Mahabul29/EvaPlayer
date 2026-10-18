@@ -35,12 +35,12 @@ object AdsterraConfig {
     const val BASE_URL = "https://www.highrevenueformat.com/"
 
     /** In-feed ads: one ad after every N items, and never more than MAX per list (saves data). */
-    const val FOLDER_EVERY = 4
+    const val FOLDER_EVERY = 0 // 0 = no in-feed ads in the folders list (only the big top ad)
     const val VIDEO_EVERY = 8
     const val MAX_FEED_ADS = 5
 
-    /** Inside a folder: video, video, small ad, video, video, small ad ... */
-    const val FOLDER_VIDEO_EVERY = 2
+    /** Inside a folder: 4 videos, small ad, 4 videos, small ad ... */
+    const val FOLDER_VIDEO_EVERY = 4
     const val FOLDER_VIDEO_MAX_ADS = 20
 }
 
