@@ -1,102 +1,125 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.model.FolderItem
-import com.example.ui.theme.DarkSurfaceElevated
-import com.example.ui.theme.DividerDark
+import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.decode.VideoFrameDecoder
+import coil.request.videoFrameMillis
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import coil.request.ImageRequest
+import com.example.data.model.VideoItem
+import com.example.ui.theme.DarkSurfaceContainer
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.GreenAccent
+import com.example.ui.theme.ProgressTrackDark
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun FolderCard(
-    folder: FolderItem,
+fun VideoListCard(
+    video: VideoItem,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onMenuClick: () -> Unit = onLongClick
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongClick: () -> Unit = {}
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DividerDark.copy(alpha = 0.6f)),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) GreenAccent.copy(alpha = 0.18f) else Color.Transparent
+        ),
+        shape = RoundedCornerShape(12.dp),
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            )
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Folder icon with badge if Received
-            Box(contentAlignment = Alignment.TopEnd) {
+            // Thumbnail with Duration badge and 2dp resume bar
+            Box(
+                modifier = Modifier
+                    .width(128.dp)
+                    .height(72.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(DarkSurfaceContainer)
+            ) {
+                VideoThumbnail(video)
+
+                // Duration badge
                 Box(
-                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else DarkSurfaceElevated)
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = if (video.progressFraction > 0f) 3.dp else 4.dp, end = 4.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Folder,
-                        contentDescription = "Folder",
-                        tint = if (folder.isReceived) GreenAccent else Color(0xFF8FB8FF),
-                        modifier = Modifier.size(24.dp)
+                    Text(
+                        text = video.durationFormatted,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
-                if (folder.isReceived && folder.receivedCount > 0) {
+                // 2dp resume progress bar along bottom of thumbnail
+                if (video.progressFraction > 0f) {
                     Box(
-                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .background(GreenAccent)
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(ProgressTrackDark)
                     ) {
-                        Text(
-                            text = "${folder.receivedCount}",
-                            color = Color.Black,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(video.progressFraction)
+                                .height(2.dp)
+                                .background(GreenAccent)
                         )
                     }
                 }
@@ -104,35 +127,222 @@ fun FolderCard(
 
             Spacer(modifier = Modifier.width(12.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = folder.name,
-                    color = TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // Metadata: full-width title, size/format below it, and the 3-dot menu pinned to the
+            // bottom-right corner (same height as the size line) like the reference design.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(72.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = video.title,
+                        color = TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-                Text(
-                    text = "${folder.videoCount} videos • ${folder.sizeFormatted}",
-                    color = TextSecondary,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    modifier = Modifier.padding(top = 1.dp)
-                )
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "${video.sizeFormatted} • ${video.format}",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(end = 32.dp)
+                    )
+                }
+
+                if (isSelectionMode) {
+                    SelectionIndicator(
+                        isSelected,
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 4.dp, bottom = 4.dp)
+                    )
+                } else {
+                    IconButton(
+                        onClick = onMenuClick,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun VideoGridCard(
+    video: VideoItem,
+    onClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isSelectionMode: Boolean = false,
+    isSelected: Boolean = false,
+    onLongClick: () -> Unit = {}
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) GreenAccent.copy(alpha = 0.18f) else DarkSurface
+        ),
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                    .background(DarkSurfaceContainer)
+            ) {
+                VideoThumbnail(video)
+
+                if (isSelectionMode) {
+                    SelectionIndicator(
+                        isSelected,
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                    )
+                }
+
+                // Duration badge
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(bottom = if (video.progressFraction > 0f) 4.dp else 6.dp, end = 6.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = video.durationFormatted,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+
+                // 2dp resume progress bar
+                if (video.progressFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(2.dp)
+                            .background(ProgressTrackDark)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(video.progressFraction)
+                                .height(2.dp)
+                                .background(GreenAccent)
+                        )
+                    }
+                }
             }
 
-            Icon(
-                imageVector = Icons.Default.MoreVert,
-                contentDescription = "More",
-                tint = TextSecondary,
+            Row(
                 modifier = Modifier
-                    .offset(y = 6.dp) // a little below the folder name / count
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .clickable { onMenuClick() }
-            )
+                    .fillMaxWidth()
+                    .padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = video.title,
+                        color = TextPrimary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${video.sizeFormatted} • ${video.format}",
+                        color = TextSecondary,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (!isSelectionMode) {
+                    IconButton(
+                        onClick = onMenuClick,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MoreVert,
+                            contentDescription = "Options",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionIndicator(isSelected: Boolean, modifier: Modifier = Modifier) {
+    Icon(
+        imageVector = if (isSelected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+        contentDescription = if (isSelected) "Selected" else "Not selected",
+        tint = if (isSelected) GreenAccent else Color.White.copy(alpha = 0.8f),
+        modifier = modifier.size(24.dp)
+    )
+}
+
+/**
+ * Real video-frame thumbnail. Uses Coil's VideoFrameDecoder explicitly so it works even if the
+ * app-wide ImageLoader isn't picked up, grabs a frame ~1s in (frame 0 is often black), and only
+ * shows the play-icon placeholder while loading or if no frame could be decoded.
+ */
+@Composable
+fun VideoThumbnail(video: VideoItem, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var loaded by remember(video.uriString) { mutableStateOf(false) }
+    val data: Any = video.uriString.ifEmpty { video.path }
+    Box(modifier = modifier.fillMaxSize()) {
+        AsyncImage(
+            model = ImageRequest.Builder(context)
+                .data(data)
+                .decoderFactory(VideoFrameDecoder.Factory())
+                .videoFrameMillis(1000)
+                .memoryCacheKey("thumb:${video.uriString.ifEmpty { video.path }}")
+                .crossfade(true)
+                .build(),
+            contentDescription = video.title,
+            contentScale = ContentScale.Crop,
+            onState = { loaded = it is AsyncImagePainter.State.Success },
+            modifier = Modifier.fillMaxSize()
+        )
+        if (!loaded) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.25f),
+                    modifier = Modifier.size(26.dp)
+                )
+            }
         }
     }
 }
