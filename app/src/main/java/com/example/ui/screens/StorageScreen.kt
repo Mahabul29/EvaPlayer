@@ -182,8 +182,8 @@ fun StorageScreen(
                         Spacer(modifier = Modifier.height(8.dp))
                         LinearProgressIndicator(
                             progress = { (st.usedBytes.toFloat() / st.totalBytes.toFloat()).coerceIn(0f, 1f) },
-                            color = Color.White,
-                            trackColor = Color(0xFF3A3A3A),
+                            color = com.example.ui.theme.TextPrimary,
+                            trackColor = com.example.ui.theme.ProgressTrackDark,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(4.dp)
