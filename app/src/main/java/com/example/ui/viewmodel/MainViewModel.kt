@@ -273,7 +273,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateTo(screen: ScreenRoute) {
         clearSelection()
-        if (screen is ScreenRoute.Player) com.example.ads.MonetagAds.onVideoOpened()
         if (_currentScreen.value != screen) {
             backStack.add(_currentScreen.value)
             _currentScreen.value = screen
