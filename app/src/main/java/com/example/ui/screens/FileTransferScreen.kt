@@ -273,7 +273,8 @@ private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, isSharingActive
         Spacer(Modifier.height(20.dp))
         com.example.ads.AdsterraBanner(
             format = com.example.ads.AdsterraFormat.RECT_300x250,
-            scale = 0.8f
+            scale = 0.8f,
+            slotKey = "fixed_transfer"
         )
         Spacer(Modifier.height(16.dp))
     }
