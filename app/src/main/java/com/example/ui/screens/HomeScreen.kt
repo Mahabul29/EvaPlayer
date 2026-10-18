@@ -99,10 +99,6 @@ fun HomeScreen(
     Scaffold(
         bottomBar = {
             androidx.compose.foundation.layout.Column {
-                com.example.ads.AdsterraBanner(
-                    format = com.example.ads.AdsterraFormat.BANNER_320x50,
-                    modifier = Modifier.background(DarkBackground)
-                )
                 EvaBottomNavBar(
                     selectedTab = selectedTab,
                     onTabSelected = { viewModel.selectTab(it) }
