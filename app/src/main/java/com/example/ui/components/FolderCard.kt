@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -127,6 +128,7 @@ fun FolderCard(
                 contentDescription = "More",
                 tint = TextSecondary,
                 modifier = Modifier
+                    .offset(y = 12.dp) // a little below the folder name / count
                     .size(24.dp)
                     .clip(CircleShape)
                     .clickable { onMenuClick() }
