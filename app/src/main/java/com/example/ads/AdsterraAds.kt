@@ -8,11 +8,13 @@ import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 
@@ -34,7 +36,9 @@ object AdsterraConfig {
 @Composable
 fun AdsterraBanner(
     format: AdsterraFormat,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    scale: Float = 1f,
+    fillWidth: Boolean = true
 ) {
     if (!AdsterraConfig.ENABLED) return
 
@@ -60,13 +64,24 @@ fun AdsterraBanner(
     }
 
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.then(if (fillWidth) Modifier.fillMaxWidth() else Modifier),
         contentAlignment = Alignment.Center
     ) {
+        // Outer box has the (scaled) size the layout sees; the WebView keeps the real
+        // ad size and is scaled down visually so the ad itself is not cropped.
+        Box(
+            modifier = Modifier
+                .width((format.w * scale).dp)
+                .height((format.h * scale).dp),
+            contentAlignment = Alignment.Center
+        ) {
         AndroidView(
             modifier = Modifier
-                .width(format.w.dp)
-                .height(format.h.dp),
+                .requiredSize(format.w.dp, format.h.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                },
             factory = { ctx ->
                 WebView(ctx).apply {
                     layoutParams = ViewGroup.LayoutParams(
@@ -87,5 +102,6 @@ fun AdsterraBanner(
             },
             onRelease = { it.destroy() }
         )
+        }
     }
 }
