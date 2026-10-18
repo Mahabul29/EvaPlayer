@@ -67,7 +67,7 @@ fun EvaTopBar(
     searchQuery: String = "",
     onSearchQueryChange: (String) -> Unit = {},
     onSearchToggle: (Boolean) -> Unit = {},
-    sortMode: SortMode = SortMode.DATE_DESC,
+    sortMode: SortMode = SortMode.NAME_ASC,
     onSortModeChange: (SortMode) -> Unit = {},
     onSettingsClick: () -> Unit = {},
     showSearchAndSort: Boolean = true,
