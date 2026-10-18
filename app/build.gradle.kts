@@ -1,4 +1,3 @@
-
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
@@ -149,9 +148,6 @@ dependencies {
     implementation(libs.firebase.ai)
     implementation(libs.firebase.appcheck.recaptcha)
     implementation(libs.firebase.appcheck.debug)
-
-    // Monetag In-App SDK (Notix)
-    implementation("co.notix:android-sdk:0.1.+")
 
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
