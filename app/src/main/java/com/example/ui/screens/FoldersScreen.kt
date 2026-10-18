@@ -71,6 +71,13 @@ fun FoldersScreen(
             )
         }
 
+        item(key = "ad_rect") {
+            com.example.ads.AdsterraBanner(
+                format = com.example.ads.AdsterraFormat.RECT_300x250,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+        }
+
         // Quick-action grid directly under the title
         item(key = "quick_actions") {
             QuickActionRow(
