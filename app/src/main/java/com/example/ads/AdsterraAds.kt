@@ -2,7 +2,17 @@ package com.example.ads
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.content.MutableContextWrapper
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import java.io.ByteArrayInputStream
+import java.util.WeakHashMap
 import android.view.ViewGroup
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -39,6 +49,12 @@ object AdsterraConfig {
     const val VIDEO_EVERY = 8
     const val MAX_FEED_ADS = 5
 
+    // ---- Data savers ----
+    /** An ad stops all network use this long after it loaded (kills auto-refresh / ad videos). */
+    const val FREEZE_AFTER_MS = 15_000L
+    /** Max different in-feed ads loaded per app session (each is downloaded only once). */
+    const val MAX_FEED_LOADS = 6
+
     /** Inside a folder: 4 videos, small ad, 4 videos, small ad ... */
     const val FOLDER_VIDEO_EVERY = 4
     const val FOLDER_VIDEO_MAX_ADS = 20
@@ -65,47 +81,127 @@ fun <T> withAdSlots(items: List<T>, every: Int, maxAds: Int = AdsterraConfig.MAX
     return out
 }
 
+private val BLOCKED_MEDIA = listOf(
+    ".mp4", ".webm", ".m3u8", ".mpd", ".mov", ".avi", ".mkv", ".flv", ".m4s", ".mp3", ".ogg", ".wav", ".m4a"
+)
+
+private val lifecycleObservers = WeakHashMap<WebView, LifecycleEventObserver>()
+
+private fun Context.findLifecycleOwner(): LifecycleOwner? {
+    var c: Context? = this
+    while (c != null) {
+        if (c is LifecycleOwner) return c
+        c = (c as? ContextWrapper)?.baseContext
+    }
+    return null
+}
+
+/** Stops every network request from this ad (the ad that is already drawn stays visible). */
+private fun freezeAd(view: WebView) {
+    view.tag = "frozen"
+    view.settings.blockNetworkLoads = true
+    view.stopLoading()
+    // Kill the ad script's refresh timers.
+    view.evaluateJavascript(
+        "(function(){var i=setTimeout(function(){},0);while(i--){clearTimeout(i);clearInterval(i);}})();",
+        null
+    )
+}
+
+/** No ad traffic while the app is in the background (music playing etc.). */
+private fun attachLifecycle(ctx: Context, view: WebView) {
+    val owner = ctx.findLifecycleOwner() ?: return
+    val observer = LifecycleEventObserver { _, event ->
+        when (event) {
+            Lifecycle.Event.ON_STOP -> view.settings.blockNetworkLoads = true
+            Lifecycle.Event.ON_START -> if (view.tag != "frozen") view.settings.blockNetworkLoads = false
+            else -> {}
+        }
+    }
+    lifecycleObservers.put(view, observer)?.let { owner.lifecycle.removeObserver(it) }
+    owner.lifecycle.addObserver(observer)
+}
+
+private fun detachLifecycle(ctx: Context, view: WebView) {
+    val observer = lifecycleObservers.remove(view) ?: return
+    ctx.findLifecycleOwner()?.lifecycle?.removeObserver(observer)
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+private fun createAdWebView(ctx: Context, html: String): WebView {
+    return WebView(MutableContextWrapper(ctx)).apply {
+        layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        setBackgroundColor(0)
+        isVerticalScrollBarEnabled = false
+        isHorizontalScrollBarEnabled = false
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.javaScriptCanOpenWindowsAutomatically = true
+        settings.setSupportMultipleWindows(false)
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        // Reuse downloaded ad scripts/images from earlier launches instead of fetching again.
+        settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+        webViewClient = object : WebViewClient() {
+            // Never download video/audio streams inside an ad.
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val path = request.url.path?.lowercase() ?: return null
+                if (BLOCKED_MEDIA.any { path.endsWith(it) }) {
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                return null
+            }
+
+            // Tap on the ad -> open it in the real browser; block automatic redirects.
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                if (!request.isForMainFrame) return false
+                if (request.hasGesture()) {
+                    try {
+                        view.context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(request.url.toString()))
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (_: Exception) { }
+                }
+                return true
+            }
+        }
+        loadDataWithBaseURL(AdsterraConfig.BASE_URL, html, "text/html", "utf-8", null)
+        postDelayed({ freezeAd(this) }, AdsterraConfig.FREEZE_AFTER_MS)
+    }
+}
+
 /**
- * Keeps a few ad WebViews alive so scrolling an ad out of view and back does NOT
- * download it again. Views are detached (not destroyed) on release; oldest are destroyed.
+ * Keeps ad WebViews alive so scrolling an ad out of view and back does NOT download it
+ * again. Views are detached (not destroyed) on release. Total loads are capped per session.
  */
 private object AdWebViewPool {
-    private const val MAX_CACHED = 4
     private val cache = LinkedHashMap<String, WebView>()
+    private val loadedKeys = HashSet<String>()
 
-    @SuppressLint("SetJavaScriptEnabled")
+    fun canShow(key: String): Boolean =
+        key in loadedKeys || loadedKeys.size < AdsterraConfig.MAX_FEED_LOADS
+
     fun obtain(ctx: Context, key: String, html: String): WebView {
-        cache.remove(key)?.let { cached ->
+        val view = cache.remove(key)?.also { cached ->
             (cached.context as? MutableContextWrapper)?.baseContext = ctx
             cached.onResume()
-            return cached
-        }
-        val wrapper = MutableContextWrapper(ctx)
-        return WebView(wrapper).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            setBackgroundColor(0)
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.setSupportMultipleWindows(false)
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            webViewClient = WebViewClient()
-            loadDataWithBaseURL(AdsterraConfig.BASE_URL, html, "text/html", "utf-8", null)
-        }
+        } ?: createAdWebView(ctx, html).also { loadedKeys.add(key) }
+        attachLifecycle(ctx, view)
+        return view
     }
 
     fun release(key: String, view: WebView) {
+        detachLifecycle(view.context, view)
         (view.parent as? ViewGroup)?.removeView(view)
         view.onPause()
         // Drop the Activity reference so a cached view can't leak it.
         (view.context as? MutableContextWrapper)?.baseContext = view.context.applicationContext
         cache[key] = view
-        while (cache.size > MAX_CACHED) {
+        // MAX_FEED_LOADS == cache size, so nothing is evicted (= nothing is re-downloaded).
+        while (cache.size > AdsterraConfig.MAX_FEED_LOADS) {
             val eldest = cache.keys.first()
             cache.remove(eldest)?.destroy()
         }
@@ -133,6 +229,7 @@ fun AdsterraBanner(
     slotKey: String? = null
 ) {
     if (!AdsterraConfig.ENABLED) return
+    if (slotKey != null && !remember(slotKey) { AdWebViewPool.canShow(slotKey) }) return
 
     val html = remember(format) {
         """
@@ -178,25 +275,13 @@ fun AdsterraBanner(
                 if (slotKey != null) {
                     AdWebViewPool.obtain(ctx, slotKey, html)
                 } else {
-                    WebView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        setBackgroundColor(0)
-                        isVerticalScrollBarEnabled = false
-                        isHorizontalScrollBarEnabled = false
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.javaScriptCanOpenWindowsAutomatically = true
-                        settings.setSupportMultipleWindows(false)
-                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                        webViewClient = WebViewClient()
-                        loadDataWithBaseURL(AdsterraConfig.BASE_URL, html, "text/html", "utf-8", null)
-                    }
+                    createAdWebView(ctx, html).also { attachLifecycle(ctx, it) }
                 }
             },
-            onRelease = { if (slotKey != null) AdWebViewPool.release(slotKey, it) else it.destroy() }
+            onRelease = {
+                if (slotKey != null) AdWebViewPool.release(slotKey, it)
+                else { detachLifecycle(it.context, it); it.destroy() }
+            }
         )
         }
     }
