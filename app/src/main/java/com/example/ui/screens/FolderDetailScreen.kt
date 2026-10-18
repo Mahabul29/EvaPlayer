@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -189,6 +190,7 @@ fun FolderDetailScreen(
                     )
                 )
             }
+            val feed = com.example.ads.withAdSlots(folderVideos, com.example.ads.AdsterraConfig.FOLDER_VIDEO_EVERY, com.example.ads.AdsterraConfig.FOLDER_VIDEO_MAX_ADS)
             if (isGrid) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -197,7 +199,19 @@ fun FolderDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(folderVideos, key = { it.uriString }) { video ->
+                    items(
+                        feed,
+                        key = { e -> when (e) {
+                            is com.example.ads.FeedEntry.Item -> e.value.uriString
+                            is com.example.ads.FeedEntry.AdSlot -> "folder_grid_ad_${e.index}"
+                        } },
+                        span = { e -> if (e is com.example.ads.FeedEntry.AdSlot) GridItemSpan(maxLineSpan) else GridItemSpan(1) }
+                    ) { entry ->
+                        when (entry) {
+                            is com.example.ads.FeedEntry.AdSlot ->
+                                com.example.ads.InFeedAd(slotKey = "folder_grid_${entry.index}", small = true)
+                            is com.example.ads.FeedEntry.Item -> {
+                                val video = entry.value
                         VideoGridCard(
                             video = video,
                             isSelectionMode = isSelecting,
@@ -208,6 +222,8 @@ fun FolderDetailScreen(
                             },
                             onMenuClick = { viewModel.openActionSheet(video) }
                         )
+                            }
+                        }
                     }
                 }
             } else {
@@ -215,7 +231,18 @@ fun FolderDetailScreen(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomPad)
                 ) {
-                    items(folderVideos, key = { it.uriString }) { video ->
+                    items(
+                        feed,
+                        key = { e -> when (e) {
+                            is com.example.ads.FeedEntry.Item -> e.value.uriString
+                            is com.example.ads.FeedEntry.AdSlot -> "folder_list_ad_${e.index}"
+                        } }
+                    ) { entry ->
+                        when (entry) {
+                            is com.example.ads.FeedEntry.AdSlot ->
+                                com.example.ads.InFeedAd(slotKey = "folder_list_${entry.index}", small = true)
+                            is com.example.ads.FeedEntry.Item -> {
+                                val video = entry.value
                         VideoListCard(
                             video = video,
                             isSelectionMode = isSelecting,
@@ -227,6 +254,8 @@ fun FolderDetailScreen(
                             onMenuClick = { viewModel.openActionSheet(video) },
                             modifier = Modifier.padding(bottom = 10.dp)
                         )
+                            }
+                        }
                     }
                 }
             }
