@@ -76,15 +76,15 @@ fun VideoListCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Thumbnail with Duration badge and 2dp resume bar
             Box(
                 modifier = Modifier
-                    .width(128.dp)
-                    .height(72.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .width(104.dp)
+                    .height(58.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(DarkSurfaceContainer)
             ) {
                 VideoThumbnail(video)
@@ -96,12 +96,12 @@ fun VideoListCard(
                         .padding(bottom = if (video.progressFraction > 0f) 3.dp else 4.dp, end = 4.dp)
                         .clip(RoundedCornerShape(4.dp))
                         .background(Color.Black.copy(alpha = 0.75f))
-                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                        .padding(horizontal = 3.dp, vertical = 1.dp)
                 ) {
                     Text(
                         text = video.durationFormatted,
                         color = Color.White,
-                        fontSize = 10.sp,
+                        fontSize = 9.sp,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -125,34 +125,34 @@ fun VideoListCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(10.dp))
 
             // Metadata: full-width title, size/format below it, and the 3-dot menu pinned to the
             // bottom-right corner (same height as the size line) like the reference design.
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(72.dp)
+                    .height(58.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = video.title,
                         color = TextPrimary,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
                     Text(
                         text = "${video.sizeFormatted} • ${video.format}",
                         color = TextSecondary,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(end = 32.dp)
+                        modifier = Modifier.padding(end = 28.dp)
                     )
                 }
 
@@ -168,13 +168,13 @@ fun VideoListCard(
                         onClick = onMenuClick,
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(32.dp)
+                            .size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
                             contentDescription = "Options",
                             tint = TextSecondary,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
