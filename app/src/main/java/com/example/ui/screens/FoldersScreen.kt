@@ -141,17 +141,33 @@ fun FoldersScreen(
                 )
             }
 
-            // Folder Cards
-            items(displayedFolders, key = { it.path }) { folder ->
-                FolderCard(
-                    folder = folder,
-                    onClick = {
-                        viewModel.navigateTo(ScreenRoute.FolderDetail(folder.name, folder.path))
-                    },
-                    onLongClick = { viewModel.openFolderSheet(folder) },
-                    onMenuClick = { viewModel.openFolderSheet(folder) },
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
-                )
+            // Folder cards with an ad slipped in after every few folders
+            val folderFeed = com.example.ads.withAdSlots(displayedFolders, com.example.ads.AdsterraConfig.FOLDER_EVERY)
+            items(
+                folderFeed,
+                key = { e ->
+                    when (e) {
+                        is com.example.ads.FeedEntry.Item -> e.value.path
+                        is com.example.ads.FeedEntry.AdSlot -> "folder_ad_${e.index}"
+                    }
+                }
+            ) { entry ->
+                when (entry) {
+                    is com.example.ads.FeedEntry.Item -> {
+                        val folder = entry.value
+                        FolderCard(
+                            folder = folder,
+                            onClick = {
+                                viewModel.navigateTo(ScreenRoute.FolderDetail(folder.name, folder.path))
+                            },
+                            onLongClick = { viewModel.openFolderSheet(folder) },
+                            onMenuClick = { viewModel.openFolderSheet(folder) },
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
+                        )
+                    }
+                    is com.example.ads.FeedEntry.AdSlot ->
+                        com.example.ads.InFeedAd(slotKey = "folders_${entry.index}")
+                }
             }
         }
     }
