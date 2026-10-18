@@ -75,62 +75,52 @@ fun QuickActionRow(
         QuickActionItem("Privacy", Icons.Default.Security, onPrivacyClick, Color(0xFF2979FF)),
         QuickActionItem("Storage", Icons.Default.Storage, onStorageClick, Color(0xFFFF9800))
     )
-    val columns = 4
 
-    // Compact MX-style grid: small dark pills with a coloured icon, label underneath
-    Column(
+    // Compact single row that scrolls left <-> right
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.Top
     ) {
-        actions.chunked(columns).forEach { rowItems ->
-            Row(
+        actions.forEach { action ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp),
-                verticalAlignment = Alignment.Top
+                    .width(68.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { action.onClick() }
             ) {
-                rowItems.forEach { action ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { action.onClick() }
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .width(54.dp)
-                                .height(36.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(DarkSurfaceContainer)
-                        ) {
-                            Icon(
-                                imageVector = action.icon,
-                                contentDescription = action.title,
-                                tint = action.color,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            text = action.title,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Normal,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .width(44.dp)
+                        .height(30.dp)
+                        .clip(RoundedCornerShape(15.dp))
+                        .background(DarkSurfaceContainer)
+                ) {
+                    Icon(
+                        imageVector = action.icon,
+                        contentDescription = action.title,
+                        tint = action.color,
+                        modifier = Modifier.size(17.dp)
+                    )
                 }
-                repeat(columns - rowItems.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+
+                Spacer(modifier = Modifier.height(3.dp))
+
+                Text(
+                    text = action.title,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
