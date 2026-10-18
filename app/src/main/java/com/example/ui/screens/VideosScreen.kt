@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -168,6 +169,7 @@ fun VideosScreen(
                 )
             }
         } else {
+            val feed = com.example.ads.withAdSlots(displayedVideos, com.example.ads.AdsterraConfig.VIDEO_EVERY)
             if (isGrid) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -181,7 +183,19 @@ fun VideosScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(displayedVideos, key = { it.uriString }) { video ->
+                    items(
+                        feed,
+                        key = { e -> when (e) {
+                            is com.example.ads.FeedEntry.Item -> e.value.uriString
+                            is com.example.ads.FeedEntry.AdSlot -> "videos_grid_ad_${e.index}"
+                        } },
+                        span = { e -> if (e is com.example.ads.FeedEntry.AdSlot) GridItemSpan(maxLineSpan) else GridItemSpan(1) }
+                    ) { entry ->
+                        when (entry) {
+                            is com.example.ads.FeedEntry.AdSlot ->
+                                com.example.ads.InFeedAd(slotKey = "videos_grid_${entry.index}")
+                            is com.example.ads.FeedEntry.Item -> {
+                                val video = entry.value
                         VideoGridCard(
                             video = video,
                             isSelectionMode = isSelecting,
@@ -199,6 +213,8 @@ fun VideosScreen(
                             },
                             onMenuClick = { viewModel.openActionSheet(video) }
                         )
+                            }
+                        }
                     }
                 }
             } else {
@@ -211,7 +227,18 @@ fun VideosScreen(
                         bottom = 80.dp
                     )
                 ) {
-                    items(displayedVideos, key = { it.uriString }) { video ->
+                    items(
+                        feed,
+                        key = { e -> when (e) {
+                            is com.example.ads.FeedEntry.Item -> e.value.uriString
+                            is com.example.ads.FeedEntry.AdSlot -> "videos_list_ad_${e.index}"
+                        } }
+                    ) { entry ->
+                        when (entry) {
+                            is com.example.ads.FeedEntry.AdSlot ->
+                                com.example.ads.InFeedAd(slotKey = "videos_list_${entry.index}")
+                            is com.example.ads.FeedEntry.Item -> {
+                                val video = entry.value
                         VideoListCard(
                             video = video,
                             isSelectionMode = isSelecting,
@@ -230,6 +257,8 @@ fun VideosScreen(
                             onMenuClick = { viewModel.openActionSheet(video) },
                             modifier = Modifier.padding(bottom = 10.dp)
                         )
+                            }
+                        }
                     }
                 }
             }
