@@ -3,7 +3,11 @@ package com.example.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
+import android.app.Activity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 
@@ -20,8 +24,24 @@ fun EvaPlayerTheme(
     AccentState.colorDark = accent.copy(
         red = accent.red * 0.7f, green = accent.green * 0.7f, blue = accent.blue * 0.7f
     )
+    // Publish the theme so DarkBackground / TextPrimary / etc. switch with it.
+    ThemeState.mode = themeMode
     val isAmoled = themeMode.equals("AMOLED", ignoreCase = true)
     val isLight = themeMode.equals("Light", ignoreCase = true)
+
+    // Dark status/navigation bar icons on the light theme so the clock and battery stay readable.
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            var c = view.context
+            while (c is android.content.ContextWrapper && c !is Activity) c = c.baseContext
+            (c as? Activity)?.window?.let { w ->
+                val controller = WindowCompat.getInsetsController(w, view)
+                controller.isAppearanceLightStatusBars = isLight
+                controller.isAppearanceLightNavigationBars = isLight
+            }
+        }
+    }
 
     val colorScheme = when {
         isLight -> lightColorScheme(
@@ -29,13 +49,13 @@ fun EvaPlayerTheme(
             onPrimary = if (accent.luminance() > 0.6f) Color.Black else Color.White,
             primaryContainer = accent.copy(alpha = 0.2f),
             onPrimaryContainer = Color.Black,
-            background = Color(0xFFF6F6F6),
-            onBackground = Color(0xFF1E1E1E),
-            surface = Color(0xFFFFFFFF),
-            onSurface = Color(0xFF1E1E1E),
-            surfaceVariant = Color(0xFFEEEEEE),
-            onSurfaceVariant = Color(0xFF555555),
-            outline = Color(0xFFCCCCCC)
+            background = DarkBackground,
+            onBackground = TextPrimary,
+            surface = DarkSurface,
+            onSurface = TextPrimary,
+            surfaceVariant = DarkSurfaceContainer,
+            onSurfaceVariant = TextSecondary,
+            outline = DividerDark
         )
         isAmoled -> darkColorScheme(
             primary = accent,
