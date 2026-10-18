@@ -81,7 +81,7 @@ fun QuickActionRow(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(start = 0.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.Top
     ) {
@@ -89,7 +89,7 @@ fun QuickActionRow(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
-                    .width(68.dp)
+                    .width(62.dp)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -98,16 +98,16 @@ fun QuickActionRow(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .width(44.dp)
-                        .height(30.dp)
-                        .clip(RoundedCornerShape(15.dp))
+                        .width(40.dp)
+                        .height(28.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .background(DarkSurfaceContainer)
                 ) {
                     Icon(
                         imageVector = action.icon,
                         contentDescription = action.title,
                         tint = action.color,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
 
@@ -115,7 +115,7 @@ fun QuickActionRow(
 
                 Text(
                     text = action.title,
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Normal,
                     color = TextPrimary,
                     maxLines = 1,
