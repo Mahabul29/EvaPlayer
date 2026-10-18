@@ -64,7 +64,7 @@ fun FolderCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Folder icon with badge if Received
@@ -72,15 +72,15 @@ fun FolderCard(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(9.dp))
                         .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else DarkSurfaceElevated)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = "Folder",
                         tint = if (folder.isReceived) GreenAccent else Color(0xFF8FB8FF),
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(24.dp)
                     )
                 }
 
@@ -102,13 +102,13 @@ fun FolderCard(
                 }
             }
 
-            Spacer(modifier = Modifier.width(14.dp))
+            Spacer(modifier = Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = folder.name,
                     color = TextPrimary,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -117,9 +117,9 @@ fun FolderCard(
                 Text(
                     text = "${folder.videoCount} videos • ${folder.sizeFormatted}",
                     color = TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     maxLines = 1,
-                    modifier = Modifier.padding(top = 2.dp)
+                    modifier = Modifier.padding(top = 1.dp)
                 )
             }
 
@@ -128,7 +128,7 @@ fun FolderCard(
                 contentDescription = "More",
                 tint = TextSecondary,
                 modifier = Modifier
-                    .offset(y = 12.dp) // a little below the folder name / count
+                    .offset(y = 6.dp) // a little below the folder name / count
                     .size(24.dp)
                     .clip(CircleShape)
                     .clickable { onMenuClick() }
