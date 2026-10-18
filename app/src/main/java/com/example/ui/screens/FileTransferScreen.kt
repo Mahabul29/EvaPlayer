@@ -14,6 +14,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -241,10 +243,12 @@ private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, isSharingActive
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(20.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Spacer(Modifier.height(24.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth()) {
             ModeTile("Send", "Videos, music or any file", Icons.Default.CallMade, GreenAccent, Modifier.weight(1f), onSend)
             ModeTile("Receive", "From another phone", Icons.Default.CallReceived, Color(0xFF00C853), Modifier.weight(1f), onReceive)
@@ -265,6 +269,13 @@ private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, isSharingActive
             fontSize = 12.sp,
             textAlign = TextAlign.Center
         )
+        // Ad below the Send / Receive tiles and the text
+        Spacer(Modifier.height(20.dp))
+        com.example.ads.AdsterraBanner(
+            format = com.example.ads.AdsterraFormat.RECT_300x250,
+            scale = 0.8f
+        )
+        Spacer(Modifier.height(16.dp))
     }
 }
 
