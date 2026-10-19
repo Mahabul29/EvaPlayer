@@ -184,6 +184,17 @@ class MainActivity : ComponentActivity() {
                 ?: intent.getStringExtra(Intent.EXTRA_TITLE)
                 ?: intent.getStringExtra("S.title")
             val filename = if (!extraTitle.isNullOrBlank()) extraTitle else (data.lastPathSegment ?: "External Video")
+            // "Download From EvaPLAYER" link: open the app and start downloading instead of playing
+            val wantsDownload = intent.getBooleanExtra("download", false) ||
+                intent.getBooleanExtra("B.download", false)
+            if (wantsDownload && (urlString.startsWith("http://") || urlString.startsWith("https://"))) {
+                val dlName = if (filename.substringAfterLast('.', "").length in 2..4) filename else "$filename.mp4"
+                val err = com.example.data.UrlDownloads.start(this, urlString, dlName)
+                viewModel.showToast(err ?: "Download started")
+                viewModel.navigateTo(ScreenRoute.UrlStream) // shows live download progress
+                setIntent(Intent())
+                return
+            }
             val video = VideoItem(
                 id = urlString,
                 title = filename,
