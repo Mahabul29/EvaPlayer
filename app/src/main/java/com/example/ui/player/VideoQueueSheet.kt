@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.model.VideoItem
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceContainer
@@ -55,23 +56,23 @@ fun VideoQueueSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = DarkSurface, dragHandle = null) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
-            Text("Play queue (${queue.size})", color = TextPrimary, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("Play queue (${queue.size})", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(4.dp))
             if (queue.isEmpty()) Text("The queue is empty", color = TextSecondary)
             LazyColumn {
                 itemsIndexed(queue) { index, video ->
-                    Row(Modifier.fillMaxWidth().clickable { onSelectIndex(index); onDismiss() }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (index == currentIndex) Icon(Icons.Default.PlayArrow, contentDescription = "Now playing", tint = GreenAccent, modifier = Modifier.size(22.dp)) else Spacer(Modifier.size(22.dp))
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(video.title, color = if (index == currentIndex) GreenAccent else TextPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (index == currentIndex) FontWeight.SemiBold else FontWeight.Normal)
-                            Text(video.durationFormatted, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth().clickable { onSelectIndex(index); onDismiss() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (index == currentIndex) Icon(Icons.Default.PlayArrow, contentDescription = "Now playing", tint = GreenAccent, modifier = Modifier.size(18.dp)) else Spacer(Modifier.size(18.dp))
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(video.title, color = if (index == currentIndex) GreenAccent else TextPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = if (index == currentIndex) FontWeight.SemiBold else FontWeight.Normal)
+                            Text(video.durationFormatted, color = TextSecondary, fontSize = 11.sp)
                         }
                     }
                     HorizontalDivider(color = DarkSurfaceContainer)
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(4.dp))
         }
     }
 }
