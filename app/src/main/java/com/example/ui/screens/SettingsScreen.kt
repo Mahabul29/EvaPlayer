@@ -101,9 +101,9 @@ fun SettingsScreen(
             contentPadding = PaddingValues(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 80.dp)
         ) {
             item(key = "ad_rect") {
-                com.example.ads.AdsterraBanner(
-                    format = com.example.ads.AdsterraFormat.RECT_300x250,
-                    slotKey = "fixed_settings_top",
+                com.example.ads.AdMobBanner(
+                    unitId = com.example.ads.AdMobUnits.BANNER_2,
+                    size = com.example.ads.AdMobSize.RECTANGLE,
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
