@@ -190,7 +190,7 @@ fun FolderDetailScreen(
                     )
                 )
             }
-            val feed = com.example.ads.withAdSlots(folderVideos, com.example.ads.AdsterraConfig.FOLDER_VIDEO_EVERY, com.example.ads.AdsterraConfig.FOLDER_VIDEO_MAX_ADS)
+            val feed = com.example.ads.withAdSlots(folderVideos, com.example.ads.AdMobConfig.FOLDER_VIDEO_EVERY, com.example.ads.AdMobConfig.FOLDER_VIDEO_MAX_ADS)
             if (isGrid) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
