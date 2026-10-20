@@ -34,6 +34,7 @@ class EvaPlayerApplication : Application(), ImageLoaderFactory {
         playbackRepository = PlaybackRepository(database.evaDao())
 
         createNotificationChannels()
+        com.example.ads.initAdMob(this)
     }
 
     /** Lets Coil draw real thumbnails for video files (otherwise list tiles stay grey). */
