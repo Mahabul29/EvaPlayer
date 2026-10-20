@@ -31,8 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ads.AdsterraBanner
-import com.example.ads.AdsterraFormat
+import com.example.ads.AdMobBanner
+import com.example.ads.AdMobSize
+import com.example.ads.AdMobUnits
 import com.example.ui.theme.GreenAccent
 
 /**
@@ -63,9 +64,9 @@ fun HydrationBreakOverlay(
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 modifier = Modifier.padding(horizontal = 24.dp)
             ) {
-                AdsterraBanner(
-                    format = AdsterraFormat.RECT_300x250,
-                    scale = 0.8f,
+                AdMobBanner(
+                    unitId = AdMobUnits.BANNER_4,
+                    size = AdMobSize.RECTANGLE,
                     fillWidth = false
                 )
                 Column(
@@ -84,9 +85,9 @@ fun HydrationBreakOverlay(
             ) {
                 HydrationMessage()
                 Spacer(Modifier.height(16.dp))
-                AdsterraBanner(
-                    format = AdsterraFormat.RECT_300x250,
-                    scale = 0.9f,
+                AdMobBanner(
+                    unitId = AdMobUnits.BANNER_4,
+                    size = AdMobSize.RECTANGLE,
                     fillWidth = false
                 )
                 Spacer(Modifier.height(16.dp))
