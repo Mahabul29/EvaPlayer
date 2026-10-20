@@ -88,10 +88,9 @@ fun FoldersScreen(
         }
 
         item(key = "ad_rect") {
-            com.example.ads.AdsterraBanner(
-                format = com.example.ads.AdsterraFormat.RECT_300x250,
-                scale = 0.8f,
-                slotKey = "fixed_home_top",
+            com.example.ads.AdMobBanner(
+                unitId = com.example.ads.AdMobUnits.BANNER_1,
+                size = com.example.ads.AdMobSize.RECTANGLE,
                 modifier = Modifier.padding(vertical = 4.dp)
             )
         }
@@ -144,7 +143,7 @@ fun FoldersScreen(
             }
 
             // Folder cards with an ad slipped in after every few folders
-            val folderFeed = com.example.ads.withAdSlots(displayedFolders, com.example.ads.AdsterraConfig.FOLDER_EVERY)
+            val folderFeed = com.example.ads.withAdSlots(displayedFolders, com.example.ads.AdMobConfig.FOLDER_EVERY)
             items(
                 folderFeed,
                 key = { e ->
