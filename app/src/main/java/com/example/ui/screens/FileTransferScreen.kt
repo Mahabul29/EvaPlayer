@@ -281,10 +281,9 @@ private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, isSharingActive
         )
         // Ad below the Send / Receive tiles and the text
         Spacer(Modifier.height(20.dp))
-        com.example.ads.AdsterraBanner(
-            format = com.example.ads.AdsterraFormat.RECT_300x250,
-            scale = 0.8f,
-            slotKey = "fixed_transfer"
+        com.example.ads.AdMobBanner(
+            unitId = com.example.ads.AdMobUnits.BANNER_3,
+            size = com.example.ads.AdMobSize.RECTANGLE
         )
         Spacer(Modifier.height(16.dp))
     }
