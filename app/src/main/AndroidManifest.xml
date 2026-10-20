@@ -52,6 +52,11 @@
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.MyApplication">
 
+        <!-- Google AdMob app ID -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-4481348484438026~3689174931" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
