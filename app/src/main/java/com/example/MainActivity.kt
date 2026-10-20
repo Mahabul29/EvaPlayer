@@ -60,6 +60,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // App-open ad on a fresh launch (skipped when the app was opened to play a file/link).
+        if (savedInstanceState == null && intent?.action != Intent.ACTION_VIEW) {
+            com.example.ads.AppOpenAdManager.loadAndShow(this)
+        }
+
         // Ask for media access so the library and Storage screen can scan real device files.
         val mediaPermissions = if (Build.VERSION.SDK_INT >= 33) {
             arrayOf(Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_IMAGES)
