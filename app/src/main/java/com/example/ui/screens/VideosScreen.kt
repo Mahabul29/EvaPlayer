@@ -169,7 +169,7 @@ fun VideosScreen(
                 )
             }
         } else {
-            val feed = com.example.ads.withAdSlots(displayedVideos, com.example.ads.AdsterraConfig.VIDEO_EVERY)
+            val feed = com.example.ads.withAdSlots(displayedVideos, com.example.ads.AdMobConfig.VIDEO_EVERY)
             if (isGrid) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
