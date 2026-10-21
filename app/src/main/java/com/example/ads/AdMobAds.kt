@@ -102,7 +102,7 @@ fun <T> withAdSlots(items: List<T>, every: Int, maxAds: Int = AdMobConfig.MAX_FE
 fun initAdMob(context: Context) {
     if (!AdMobConfig.ENABLED) return
     val app = context.applicationContext
-    Thread { MobileAds.initialize(app) {} }.start()
+    Thread { try { MobileAds.initialize(app) {} } catch (_: Throwable) { /* e.g. Fire devices without Google services */ } }.start()
 }
 
 /** In-feed ad shown between list items. */
