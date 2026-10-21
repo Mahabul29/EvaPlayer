@@ -61,7 +61,8 @@ object AppUpdater {
             var apkUrl: String? = null
             for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk", ignoreCase = true)) {
+                val n = a.optString("name")
+                if (n.endsWith(".apk", ignoreCase = true) && !n.contains("amazon", ignoreCase = true)) {
                     apkUrl = a.optString("browser_download_url")
                     break
                 }
