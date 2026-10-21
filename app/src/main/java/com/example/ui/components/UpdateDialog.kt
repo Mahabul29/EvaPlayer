@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 /** Checks for a newer release when the app opens and offers to download and install it. */
 @Composable
 fun UpdatePrompt() {
+    if (!com.example.BuildConfig.SELF_UPDATE) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var info by remember { mutableStateOf<AppUpdater.UpdateInfo?>(null) }
