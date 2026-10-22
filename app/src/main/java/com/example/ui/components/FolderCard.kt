@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.FolderItem
-import com.example.ui.theme.DarkSurfaceElevated
+import com.example.ui.theme.DarkSurfaceContainer
 import com.example.ui.theme.DividerDark
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.GreenAccent
@@ -47,15 +47,14 @@ fun FolderCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onMenuClick: () -> Unit = onLongClick
+    onMenuClick: () -> Unit = onLongClick,
+    position: GroupPos = GroupPos.Single
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, DividerDark.copy(alpha = 0.6f)),
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(position.shape())
+            .background(DarkSurface)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -64,7 +63,7 @@ fun FolderCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Folder icon with badge if Received
@@ -73,13 +72,13 @@ fun FolderCard(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else DarkSurfaceElevated)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (folder.isReceived) GreenAccent.copy(alpha = 0.15f) else DarkSurfaceContainer)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Folder,
                         contentDescription = "Folder",
-                        tint = if (folder.isReceived) GreenAccent else Color(0xFF8FB8FF),
+                        tint = if (folder.isReceived) GreenAccent else TextPrimary,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -134,5 +133,6 @@ fun FolderCard(
                     .clickable { onMenuClick() }
             )
         }
+        GroupDivider(position, inset = 68.dp)
     }
 }
