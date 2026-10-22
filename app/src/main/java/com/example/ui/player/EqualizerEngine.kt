@@ -120,7 +120,7 @@ object EqualizerEngine {
     fun apply() {
         try {
             eq?.let { e ->
-                e.enabled = enabled
+                e.setEnabled(enabled)
                 for (i in 0 until minOf(bandCount, bandLevels.size)) {
                     e.setBandLevel(i.toShort(), bandLevels[i].coerceIn(minLevel, maxLevel).toShort())
                 }
@@ -128,7 +128,7 @@ object EqualizerEngine {
         } catch (_: Throwable) { }
         try {
             bass?.let { b ->
-                b.enabled = enabled && bassPercent > 0f
+                b.setEnabled(enabled && bassPercent > 0f)
                 if (b.strengthSupported) b.setStrength((bassPercent * 10).toInt().coerceIn(0, 1000).toShort())
             }
         } catch (_: Throwable) { }
@@ -136,7 +136,7 @@ object EqualizerEngine {
             loud?.let { l ->
                 // 100% = no gain, 200% = about +6 dB
                 l.setTargetGain(((boostPercent - 100f) * 6f).toInt().coerceIn(0, 600))
-                l.enabled = boostPercent > 100f
+                l.setEnabled(boostPercent > 100f)
             }
         } catch (_: Throwable) { }
     }
