@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import com.example.data.SdCardStorage
 import com.example.ui.viewmodel.MainViewModel
 import com.example.ui.viewmodel.ScreenRoute
 
@@ -71,7 +72,56 @@ fun VideoSheetsHost(viewModel: MainViewModel) {
             folder = folder,
             destinations = allFolders.filter { it.path != folder.path && it.path.startsWith("/") },
             onSelect = { viewModel.confirmFolderMove(folder, it) },
-            onDismiss = { viewModel.dismissFolderMove() }
+            onDismiss = { viewModel.dismissFolderMove() },
+            onSdCard = if (SdCardStorage.hasSdCard(context)) {
+                { viewModel.requestSdMove(viewModel.videosInFolder(folder)) }
+            } else null
+        )
+    }
+
+    // ---- Move video(s): phone folders or SD card ----
+    val moveVideos by viewModel.moveVideos.collectAsState()
+    val sdMove by viewModel.sdMoveRequest.collectAsState()
+
+    val sdPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val req = viewModel.sdMoveRequest.value
+        val uri = result.data?.data
+        if (req != null && result.resultCode == Activity.RESULT_OK && uri != null) {
+            SdCardStorage.saveTree(context, uri)
+            viewModel.confirmMoveToTree(req.videos, uri)
+        } else {
+            viewModel.cancelSdMove()
+        }
+    }
+    LaunchedEffect(sdMove) {
+        val req = sdMove ?: return@LaunchedEffect
+        val saved = if (req.forcePick) null else SdCardStorage.savedTree(context)
+        if (saved != null) {
+            viewModel.confirmMoveToTree(req.videos, saved)
+        } else {
+            viewModel.showToast("Pick or create a folder on the SD card, then tap \"Use this folder\"")
+            try {
+                sdPicker.launch(SdCardStorage.pickerIntent(context))
+            } catch (e: Exception) {
+                viewModel.cancelSdMove()
+                viewModel.showToast("Could not open the folder picker")
+            }
+        }
+    }
+    moveVideos?.let { vids ->
+        val sourceFolders = vids.map { it.folderPath }.toSet()
+        VideoMoveDialog(
+            videos = vids,
+            destinations = allFolders.filter {
+                it.path.startsWith("/storage/emulated/") && !(sourceFolders.size == 1 && it.path in sourceFolders)
+            },
+            hasSdCard = SdCardStorage.hasSdCard(context),
+            savedSdLabel = SdCardStorage.savedTree(context)?.let { SdCardStorage.treeLabel(it) },
+            onSelectFolder = { viewModel.confirmMoveVideos(vids, it) },
+            onSdCard = { force -> viewModel.requestSdMove(vids, force) },
+            onDismiss = { viewModel.dismissMoveVideos() }
         )
     }
 
@@ -96,7 +146,8 @@ fun VideoSheetsHost(viewModel: MainViewModel) {
             onRenameClick = { video -> viewModel.requestRenameVideo(video) },
             onShareClick = { video -> shareVideoFile(context, video) },
             onDeleteClick = { video -> viewModel.requestDeleteVideo(video) },
-            onHideClick = { video -> viewModel.hideVideo(video) }
+            onHideClick = { video -> viewModel.hideVideo(video) },
+            onMoveClick = { video -> viewModel.requestMoveVideos(listOf(video)) }
         )
     }
 
