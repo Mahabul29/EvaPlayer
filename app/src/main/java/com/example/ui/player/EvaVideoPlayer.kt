@@ -274,6 +274,12 @@ fun EvaVideoPlayer(
 
     // Night Mode dimming overlay
     var isNightModeActive by remember { mutableStateOf(false) }
+    // Manual rotation chosen from Video Controls: null = Auto, else a fixed orientation
+    var manualOrientation by remember { mutableStateOf<Int?>(null) }
+    // Sleep timer: end time (0 = off) and "stop when this video ends"
+    var sleepEndAtMs by remember { mutableLongStateOf(0L) }
+    var sleepAtEndOfVideo by remember { mutableStateOf(false) }
+    var sleepJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var nightModeDimFraction by remember { mutableFloatStateOf(0.4f) }
 
     // Subtitle & Audio delay
@@ -353,8 +359,8 @@ fun EvaVideoPlayer(
 
     // Auto "desktop mode": switch to wide landscape when a video starts, then restore on exit.
     var videoIsLandscape by remember { mutableStateOf<Boolean?>(null) }
-    DisposableEffect(settings.orientation, videoIsLandscape) {
-        val wanted = when (settings.orientation) {
+    DisposableEffect(settings.orientation, videoIsLandscape, manualOrientation) {
+        val wanted = manualOrientation ?: when (settings.orientation) {
             "Portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             "Landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             else -> if (videoIsLandscape == false) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
@@ -489,7 +495,12 @@ fun EvaVideoPlayer(
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = (state == Player.STATE_BUFFERING)
-                if (state == Player.STATE_ENDED) {
+                if (state == Player.STATE_ENDED && sleepAtEndOfVideo) {
+                    // Sleep timer "End of video": stop here, do not move to the next video
+                    sleepAtEndOfVideo = false
+                    exoPlayer.pause()
+                    Toast.makeText(context, "Sleep timer: Playback stopped", Toast.LENGTH_SHORT).show()
+                } else if (state == Player.STATE_ENDED) {
                     when (loopMode) {
                         LoopMode.ONE -> {
                             exoPlayer.seekTo(0L)
@@ -506,6 +517,10 @@ fun EvaVideoPlayer(
                 }
             }
 
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                EqualizerEngine.attach(audioSessionId)
+            }
+
             override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                 if (videoSize.width > 0 && videoSize.height > 0) {
                     videoIsLandscape = videoSize.width >= videoSize.height
@@ -518,13 +533,20 @@ fun EvaVideoPlayer(
             }
         }
         player.addListener(listener)
+        EqualizerEngine.attach(player.audioSessionId)
         onDispose {
             player.removeListener(listener)
+            EqualizerEngine.release()
             player.release()
         }
     }
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    // Start from the volume boost chosen in Settings
+    LaunchedEffect(settings.audioBoostPercent) {
+        EqualizerEngine.boostPercent = settings.audioBoostPercent.toFloat().coerceIn(100f, 200f)
+        EqualizerEngine.apply()
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -545,7 +567,7 @@ fun EvaVideoPlayer(
         ) {
             AndroidView(
                 factory = { ctx ->
-                    PlayerView(ctx).apply {
+                    (android.view.LayoutInflater.from(ctx).inflate(com.example.R.layout.eva_player_view, null) as PlayerView).apply {
                         player = exoPlayer
                         useController = false
                         resizeMode = when (currentAspectMode) {
@@ -563,6 +585,7 @@ fun EvaVideoPlayer(
                     }
                 },
                 update = { view ->
+                    if (view.player !== exoPlayer) view.player = exoPlayer
                     view.resizeMode = when (currentAspectMode) {
                         AspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                         AspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -582,6 +605,12 @@ fun EvaVideoPlayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = nightModeDimFraction))
+            )
+            // Warm, eye-friendly tint on top of the dimming
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFFFF9800).copy(alpha = 0.10f + nightModeDimFraction * 0.12f))
             )
         }
 
@@ -1232,7 +1261,10 @@ fun EvaVideoPlayer(
             },
             onOpenEqualizer = { showEqualizerSheet = true },
             isNightModeActive = isNightModeActive,
-            onOpenNightMode = { showNightModeDialog = true },
+            onOpenNightMode = {
+                if (!isNightModeActive) isNightModeActive = true // turn it on right away so the effect is visible
+                showNightModeDialog = true
+            },
             onOpenTimer = {
                 showSleepTimerDialog = true
             },
@@ -1297,14 +1329,24 @@ fun EvaVideoPlayer(
                 viewModel.removeFromHistory(currentVideo.uriString)
                 viewModel.navigateBack()
             },
-            rotationModeText = "Rotation",
+            rotationModeText = when (manualOrientation) {
+                null -> "Rotate: Auto"
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> "Landscape"
+                else -> "Portrait"
+            },
             onCycleRotation = {
-                val currentOrientation = activity?.resources?.configuration?.orientation
-                if (currentOrientation == Configuration.ORIENTATION_LANDSCAPE) {
-                    activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                } else {
-                    activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                // Auto -> Landscape -> Portrait -> Auto
+                manualOrientation = when (manualOrientation) {
+                    null -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                    else -> null
                 }
+                val label = when (manualOrientation) {
+                    null -> "Auto rotation"
+                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE -> "Landscape"
+                    else -> "Portrait"
+                }
+                Toast.makeText(context, "Rotation: $label", Toast.LENGTH_SHORT).show()
             },
             isHlsStream = currentVideo.format.equals("HLS", ignoreCase = true) || currentVideo.uriString.contains(".m3u8"),
             selectedQuality = "Auto",
@@ -1378,7 +1420,12 @@ fun EvaVideoPlayer(
 
     // Video Info Detailed Sheet
     if (showInfoSheet) {
-        VideoInfoDetailedSheet(video = currentVideo, onDismiss = { showInfoSheet = false })
+        VideoInfoDetailedSheet(
+            video = currentVideo,
+            videoFormat = exoPlayer.videoFormat,
+            audioFormat = exoPlayer.audioFormat,
+            onDismiss = { showInfoSheet = false }
+        )
     }
 
     // Speed Selection Dialog
@@ -1412,15 +1459,31 @@ fun EvaVideoPlayer(
     // Sleep Timer Dialog
     if (showSleepTimerDialog) {
         SleepTimerDialog(
-            onTimerSetMinutes = { min ->
-                if (min > 0) {
-                    coroutineScope.launch {
-                        delay(min * 60 * 1000L)
-                        exoPlayer.pause()
-                        Toast.makeText(context, "Sleep timer: Playback stopped", Toast.LENGTH_SHORT).show()
-                    }
-                    Toast.makeText(context, "Timer set for $min minutes", Toast.LENGTH_SHORT).show()
+            activeEndAtMs = sleepEndAtMs,
+            activeAtEndOfVideo = sleepAtEndOfVideo,
+            onSetMinutes = { min ->
+                sleepJob?.cancel()
+                sleepAtEndOfVideo = false
+                sleepEndAtMs = System.currentTimeMillis() + min * 60_000L
+                sleepJob = coroutineScope.launch {
+                    delay(min * 60_000L)
+                    exoPlayer.pause()
+                    sleepEndAtMs = 0L
+                    Toast.makeText(context, "Sleep timer: Playback stopped", Toast.LENGTH_SHORT).show()
                 }
+                Toast.makeText(context, "Sleep timer set for $min min", Toast.LENGTH_SHORT).show()
+            },
+            onEndOfVideo = {
+                sleepJob?.cancel()
+                sleepEndAtMs = 0L
+                sleepAtEndOfVideo = true
+                Toast.makeText(context, "Will stop when this video ends", Toast.LENGTH_SHORT).show()
+            },
+            onCancel = {
+                sleepJob?.cancel()
+                sleepEndAtMs = 0L
+                sleepAtEndOfVideo = false
+                Toast.makeText(context, "Sleep timer off", Toast.LENGTH_SHORT).show()
             },
             onDismiss = { showSleepTimerDialog = false }
         )
