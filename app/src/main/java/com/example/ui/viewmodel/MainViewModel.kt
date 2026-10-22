@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import java.io.File
 
 sealed class ScreenRoute {
@@ -55,6 +56,8 @@ sealed class ScreenRoute {
 
 const val MUSIC_HISTORY_FOLDER = "__music__"
 
+enum class RepeatMode { OFF, ALL, ONE }
+
 enum class MainTab {
     FOLDERS, VIDEOS, FILE_SHARE, SETTINGS
 }
@@ -73,6 +76,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _isAudioPlaying.value = isPlaying
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) handleTrackEnded()
             }
             override fun onPlayerError(error: PlaybackException) {
                 _isAudioPlaying.value = false
@@ -257,6 +263,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _showFullMusicSheet = MutableStateFlow(false)
     val showFullMusicSheet: StateFlow<Boolean> = _showFullMusicSheet.asStateFlow()
+
+    // Music: queue, shuffle, repeat, speed, sleep timer, real duration
+    private var audioQueue: List<AudioItem> = emptyList()
+    private val playedStack = ArrayDeque<AudioItem>()
+
+    private val _shuffleEnabled = MutableStateFlow(false)
+    val shuffleEnabled: StateFlow<Boolean> = _shuffleEnabled.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(RepeatMode.OFF)
+    val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
+
+    private val _playbackSpeed = MutableStateFlow(1f)
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    /** Remaining sleep-timer time in ms, 0 when the timer is off. */
+    private val _sleepTimerRemainingMs = MutableStateFlow(0L)
+    val sleepTimerRemainingMs: StateFlow<Long> = _sleepTimerRemainingMs.asStateFlow()
+    private var sleepJob: kotlinx.coroutines.Job? = null
+
+    /** Duration reported by the player (used for streams where the library has no duration). */
+    private val _audioDurationMs = MutableStateFlow(0L)
+    val audioDurationMs: StateFlow<Long> = _audioDurationMs.asStateFlow()
+    private var positionJob: kotlinx.coroutines.Job? = null
 
     init {
         refreshMedia()
@@ -1110,7 +1139,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // Music Player controls
-    fun playAudio(audio: AudioItem) {
+    /** Plays [audio]. [queue] is the list it was picked from (next/previous/auto-advance use it). */
+    fun playAudio(audio: AudioItem, queue: List<AudioItem>? = null) {
+        if (queue != null) {
+            audioQueue = queue
+            playedStack.clear()
+        } else if (audioQueue.none { it.id == audio.id }) {
+            audioQueue = _allAudiosRaw.value.takeIf { list -> list.any { it.id == audio.id } } ?: listOf(audio)
+            playedStack.clear()
+        }
+        startAudio(audio)
+    }
+
+    private fun startAudio(audio: AudioItem) {
         // Remember it in Recently Played
         viewModelScope.launch {
             try {
@@ -1127,6 +1168,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         _currentAudio.value = audio
         _audioPositionMs.value = 0L
+        _audioDurationMs.value = audio.durationMs
+        startPositionTicker()
         try {
             musicPlayer.setMediaItem(MediaItem.fromUri(audio.uriString.ifBlank { audio.path }))
             musicPlayer.prepare()
@@ -1136,6 +1179,110 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isAudioPlaying.value = false
             showToast("Could not play this audio file")
         }
+    }
+
+
+    private fun startPositionTicker() {
+        if (positionJob?.isActive == true) return
+        positionJob = viewModelScope.launch {
+            while (true) {
+                if (_currentAudio.value != null) {
+                    _audioPositionMs.value = musicPlayer.currentPosition.coerceAtLeast(0L)
+                    val d = musicPlayer.duration
+                    if (d > 0 && d != androidx.media3.common.C.TIME_UNSET) _audioDurationMs.value = d
+                }
+                delay(500)
+            }
+        }
+    }
+
+    private fun handleTrackEnded() {
+        playNextAudio(auto = true)
+    }
+
+    fun playNextAudio(auto: Boolean = false) {
+        val cur = _currentAudio.value ?: return
+        val q = audioQueue
+        if (q.isEmpty()) return
+        val idx = q.indexOfFirst { it.id == cur.id }
+        val next: AudioItem? = when {
+            _shuffleEnabled.value && q.size > 1 -> q.filter { it.id != cur.id }.random()
+            idx in 0 until q.lastIndex -> q[idx + 1]
+            _repeatMode.value == RepeatMode.ALL || !auto -> q.first()
+            else -> null
+        }
+        if (next == null) {
+            musicPlayer.pause()
+            musicPlayer.seekTo(0)
+            _audioPositionMs.value = 0L
+            return
+        }
+        playedStack.addLast(cur)
+        if (playedStack.size > 50) playedStack.removeFirst()
+        startAudio(next)
+    }
+
+    fun playPreviousAudio() {
+        val cur = _currentAudio.value ?: return
+        // More than 3 seconds in: restart the song instead of going back
+        if (musicPlayer.currentPosition > 3000L) {
+            seekAudio(0L)
+            return
+        }
+        val prev = playedStack.removeLastOrNull()
+        if (prev != null) {
+            startAudio(prev)
+            return
+        }
+        val q = audioQueue
+        if (q.isEmpty()) return
+        val idx = q.indexOfFirst { it.id == cur.id }
+        startAudio(if (idx > 0) q[idx - 1] else q.last())
+    }
+
+    fun toggleShuffle() {
+        _shuffleEnabled.value = !_shuffleEnabled.value
+    }
+
+    fun cycleRepeatMode() {
+        val next = when (_repeatMode.value) {
+            RepeatMode.OFF -> RepeatMode.ALL
+            RepeatMode.ALL -> RepeatMode.ONE
+            RepeatMode.ONE -> RepeatMode.OFF
+        }
+        _repeatMode.value = next
+        musicPlayer.repeatMode = if (next == RepeatMode.ONE) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    fun setPlaybackSpeed(speed: Float) {
+        _playbackSpeed.value = speed
+        musicPlayer.setPlaybackSpeed(speed)
+    }
+
+    /** Pauses the music after [minutes]. 0 turns the timer off. */
+    fun setSleepTimer(minutes: Int) {
+        sleepJob?.cancel()
+        if (minutes <= 0) {
+            _sleepTimerRemainingMs.value = 0L
+            return
+        }
+        _sleepTimerRemainingMs.value = minutes * 60_000L
+        sleepJob = viewModelScope.launch {
+            while (_sleepTimerRemainingMs.value > 0L) {
+                delay(1000)
+                _sleepTimerRemainingMs.value = (_sleepTimerRemainingMs.value - 1000L).coerceAtLeast(0L)
+            }
+            musicPlayer.pause()
+            _isAudioPlaying.value = false
+            showToast("Sleep timer: music paused")
+        }
+    }
+
+    /** Plays a whole list, optionally shuffled. */
+    fun playAll(list: List<AudioItem>, shuffle: Boolean) {
+        if (list.isEmpty()) return
+        _shuffleEnabled.value = shuffle
+        playAudio(if (shuffle) list.random() else list.first(), list)
     }
 
     fun toggleAudioPlayPause() {
