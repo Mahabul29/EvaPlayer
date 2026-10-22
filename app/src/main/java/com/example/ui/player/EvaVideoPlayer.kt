@@ -410,18 +410,25 @@ fun EvaVideoPlayer(
 
     // Ticker for position, buffering, and A-B repeat
     LaunchedEffect(exoPlayer) {
+        var tick = 0
         while (true) {
+            tick++
+            // The seek bar only needs live updates while the controls are visible; otherwise publish
+            // once a second so the whole player screen is not recomposed 5 times per second.
+            val publish = showControls || tick % 5 == 0 || !exoPlayer.isPlaying
             if (exoPlayer.isPlaying) {
-                currentPositionMs = exoPlayer.currentPosition
-                bufferedPositionMs = exoPlayer.bufferedPosition
+                if (publish) {
+                    currentPositionMs = exoPlayer.currentPosition
+                    bufferedPositionMs = exoPlayer.bufferedPosition
+                }
                 exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L }?.let { durationMs = it }
                 isPlaying = true
 
-                // A-B Repeat loop check
-                if (repeatPointA != null && repeatPointB != null && repeatPointB!! > repeatPointA!!) {
-                    if (currentPositionMs >= repeatPointB!!) {
-                        exoPlayer.seekTo(repeatPointA!!)
-                    }
+                // A-B Repeat loop check (reads the live position, so it stays accurate)
+                val a = repeatPointA
+                val b = repeatPointB
+                if (a != null && b != null && b > a && exoPlayer.currentPosition >= b) {
+                    exoPlayer.seekTo(a)
                 }
             } else {
                 isPlaying = false
@@ -468,8 +475,10 @@ fun EvaVideoPlayer(
     }
 
     // Periodically save history position
+    var lastSavedPositionMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(currentPositionMs) {
-        if (currentPositionMs > 2000L && currentPositionMs % 5000L < 250L) {
+        if (currentPositionMs > 2000L && kotlin.math.abs(currentPositionMs - lastSavedPositionMs) >= 5000L) {
+            lastSavedPositionMs = currentPositionMs
             viewModel.playbackRepo.savePlaybackPosition(currentVideo, currentPositionMs)
         }
     }
