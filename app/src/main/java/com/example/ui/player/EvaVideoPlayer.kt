@@ -227,6 +227,8 @@ fun EvaVideoPlayer(
     // Controls UI state
     var showControls by remember { mutableStateOf(true) }
     var isLocked by remember { mutableStateOf(false) }
+    var showUnlockButton by remember { mutableStateOf(false) }
+    var showDownloadDialog by remember { mutableStateOf(false) }
     var lastInteractionTime by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     // Resume prompt
@@ -405,6 +407,14 @@ fun EvaVideoPlayer(
         }
     }
 
+    // While locked, hide the unlock icon 3 seconds after it was shown
+    LaunchedEffect(isLocked, showUnlockButton, lastInteractionTime) {
+        if (isLocked && showUnlockButton) {
+            delay(3000)
+            showUnlockButton = false
+        }
+    }
+
     // Hydration break: when the user pauses, show a reminder + ad after a short moment
     var showHydrationBreak by remember { mutableStateOf(false) }
     var hydrationDismissed by remember { mutableStateOf(false) }
@@ -540,7 +550,11 @@ fun EvaVideoPlayer(
                 .fillMaxSize()
                 .pointerInput(isLocked) {
                     if (isLocked) {
-                        detectTapGestures {}
+                        // Locked: the unlock icon is hidden; a tap shows it again (same place), then it fades out
+                        detectTapGestures {
+                            showUnlockButton = true
+                            lastInteractionTime = System.currentTimeMillis()
+                        }
                     } else {
                         detectTapGestures(
                             onTap = {
@@ -671,12 +685,23 @@ fun EvaVideoPlayer(
             isFastForwarding = isLongPress2X,
             doubleTapFeedback = hudDoubleTap,
             isLocked = isLocked,
+            showUnlock = showUnlockButton,
             onUnlockClick = {
                 isLocked = false
+                showUnlockButton = false
                 showControls = true
                 lastInteractionTime = System.currentTimeMillis()
             }
         )
+
+        if (showDownloadDialog) {
+            com.example.ui.components.DownloadLocationDialog(
+                url = currentVideo.path,
+                title = currentVideo.title,
+                onDismiss = { showDownloadDialog = false },
+                onMessage = { viewModel.showToast(it) }
+            )
+        }
 
         // Resume prompt: sits at the top so skip buttons and the seek bar stay usable.
         // It disappears by itself, and as soon as you skip or drag the bar.
@@ -833,8 +858,7 @@ fun EvaVideoPlayer(
                                     if (active != null) {
                                         viewModel.showToast("Downloading ${(active.progress * 100).toInt()}%")
                                     } else {
-                                        val err = com.example.data.UrlDownloads.start(context, currentVideo.path, currentVideo.title)
-                                        viewModel.showToast(err ?: "Download started")
+                                        showDownloadDialog = true
                                     }
                                 },
                                 modifier = Modifier.size(40.dp)
@@ -886,6 +910,8 @@ fun EvaVideoPlayer(
                                 .clickable {
                                     isLocked = true
                                     showControls = false
+                                    showUnlockButton = true
+                                    lastInteractionTime = System.currentTimeMillis()
                                 }
                                 .padding(horizontal = 6.dp, vertical = 6.dp)
                         ) {
