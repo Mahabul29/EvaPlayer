@@ -5,27 +5,34 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Environment
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
+import java.io.OutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.update
 
 /**
- * Downloads for the URL player only. Uses Android's DownloadManager (background, notification,
- * resumable) and exposes live progress so the UI can show it.
+ * Downloads for the URL player. The app writes the file itself (phone storage or SD card) so the
+ * video can be PLAYED WHILE IT IS STILL DOWNLOADING: the player reads the growing file through
+ * [GrowingFileDataSource] and simply waits when it catches up with the download.
+ *
+ * Downloads retry (and resume with HTTP Range) on network errors, and [DownloadService] keeps the
+ * process alive with a notification while anything is downloading.
  */
 object UrlDownloads {
 
@@ -38,7 +45,9 @@ object UrlDownloads {
         val status: Int = DownloadManager.STATUS_PENDING,
         val downloadedBytes: Long = 0L,
         val totalBytes: Long = -1L,
-        val onSd: Boolean = false
+        val onSd: Boolean = false,
+        /** content:// document of the partial file when saving to the SD card. */
+        val sdDoc: String? = null
     ) {
         val isActive: Boolean
             get() = status == DownloadManager.STATUS_PENDING ||
@@ -46,17 +55,28 @@ object UrlDownloads {
                 status == DownloadManager.STATUS_PAUSED
         val isDone: Boolean get() = status == DownloadManager.STATUS_SUCCESSFUL
         val isFailed: Boolean get() = status == DownloadManager.STATUS_FAILED
+
+        /** Enough data is on disk to start playing (about 1 MB). */
+        val canPlayNow: Boolean get() = isDone || (isActive && downloadedBytes >= 1_000_000L)
     }
 
     private val _items = MutableStateFlow<List<Item>>(emptyList())
     val items: StateFlow<List<Item>> = _items
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var pollJob: Job? = null
+    private val ids = AtomicLong(1L)
+    private val jobs = ConcurrentHashMap<Long, Job>()
 
-    // SD card downloads run in-app (DownloadManager cannot write to an SD card); they use negative ids.
-    private val sdIds = AtomicLong(-1L)
-    private val sdJobs = ConcurrentHashMap<Long, Job>()
+    /** Exact bytes written so far (updated on every write, the UI list is throttled). */
+    private val liveBytes = ConcurrentHashMap<Long, AtomicLong>()
+
+    fun get(id: Long): Item? = _items.value.firstOrNull { it.id == id }
+
+    fun writtenBytes(id: Long): Long = liveBytes[id]?.get() ?: get(id)?.downloadedBytes ?: 0L
+
+    /** Uri the player uses to read a (partial) download, see [GrowingFileDataSource]. */
+    fun playbackUri(item: Item): Uri =
+        Uri.Builder().scheme(GrowingFileDataSource.SCHEME).authority(item.id.toString()).appendPath(item.name).build()
 
     /** Returns an error message, or null when the download was queued. */
     fun start(context: Context, rawUrl: String, rawTitle: String, toSd: Boolean = false): String? {
@@ -72,118 +92,181 @@ object UrlDownloads {
         if (name.isBlank()) name = "video_${System.currentTimeMillis()}"
         if (!name.substringAfterLast('.', "").let { it.length in 2..4 }) name += ".mp4"
 
-        // "Save to SD card" is on: stream the download straight into the chosen SD card folder
-        if (toSd) {
-            val tree = SdCardStorage.savedTree(app)
-                ?: return "SD card folder not set. Choose an SD card folder first."
-            return startOnSd(app, url, name, tree)
-        }
-
+        val id = ids.getAndIncrement()
         return try {
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                "EvaPlayer/Downloads"
-            )
-            dir.mkdirs()
-            val dest = File(dir, name)
-            val request = DownloadManager.Request(Uri.parse(url))
-                .setTitle(name)
-                .setDescription("EvaPlayer download")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(true)
-                .setDestinationUri(Uri.fromFile(dest))
-            val dm = app.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val id = dm.enqueue(request)
-            _items.value = listOf(Item(id = id, url = url, name = name, path = dest.absolutePath)) +
-                _items.value.filter { it.id != id }
-            ensurePolling(app, dm)
+            if (toSd) {
+                val tree = SdCardStorage.savedTree(app)
+                    ?: return "SD card folder not set. Choose an SD card folder first."
+                val doc = SdCardStorage.createFile(app, tree, name, SdCardStorage.mimeFor(name))
+                    ?: return "Could not create the file on the SD card"
+                val folder = SdCardStorage.treePath(tree) ?: ""
+                val item = Item(
+                    id = id, url = url, name = name, path = "$folder/$name",
+                    status = DownloadManager.STATUS_PENDING, onSd = true, sdDoc = doc.toString()
+                )
+                _items.update { listOf(item) + it }
+                launchJob(app, item) { append -> app.contentResolver.openOutputStream(doc, if (append) "wa" else "w") }
+            } else {
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
+                    "EvaPlayer/Downloads"
+                )
+                dir.mkdirs()
+                val dest = uniqueFile(dir, name)
+                val item = Item(id = id, url = url, name = dest.name, path = dest.absolutePath)
+                _items.update { listOf(item) + it }
+                launchJob(app, item) { append -> FileOutputStream(dest, append) }
+            }
+            DownloadService.start(app)
             null
         } catch (e: Exception) {
             "Could not start download"
         }
     }
 
-    private fun startOnSd(app: Context, url: String, name: String, tree: Uri): String? {
-        val doc = SdCardStorage.createFile(app, tree, name, SdCardStorage.mimeFor(name))
-            ?: return "Could not create the file on the SD card"
-        val id = sdIds.getAndDecrement()
-        val folder = SdCardStorage.treePath(tree) ?: ""
-        _items.update {
-            listOf(Item(id = id, url = url, name = name, path = "$folder/$name", status = DownloadManager.STATUS_RUNNING, onSd = true)) + it
+    private fun uniqueFile(dir: File, name: String): File {
+        var f = File(dir, name)
+        if (!f.exists()) return f
+        val base = name.substringBeforeLast('.', name)
+        val ext = name.substringAfterLast('.', "")
+        var n = 1
+        while (f.exists()) {
+            f = File(dir, if (ext.isEmpty()) "$base ($n)" else "$base ($n).$ext")
+            n++
         }
-        sdJobs[id] = scope.launch {
+        return f
+    }
+
+    private fun launchJob(app: Context, item: Item, openOut: (append: Boolean) -> OutputStream?) {
+        val id = item.id
+        val counter = AtomicLong(0L).also { liveBytes[id] = it }
+        jobs[id] = scope.launch {
             var ok = false
+            var attempts = 0
+            var total = -1L
+            updateItem(id) { it.copy(status = DownloadManager.STATUS_RUNNING) }
             try {
-                // Follow redirects ourselves (HttpURLConnection will not switch http -> https)
-                var target = url
-                var conn: HttpURLConnection? = null
-                for (hop in 0..5) {
-                    val c = URL(target).openConnection() as HttpURLConnection
-                    c.connectTimeout = 15000
-                    c.readTimeout = 30000
-                    c.instanceFollowRedirects = false
-                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) EvaPlayer")
-                    c.connect()
-                    val code = c.responseCode
-                    if (code in 300..399) {
-                        val loc = c.getHeaderField("Location")
-                        c.disconnect()
-                        if (loc.isNullOrBlank()) throw IOException("Bad redirect")
-                        target = URL(URL(target), loc).toString()
-                        continue
-                    }
-                    if (code !in 200..299) { c.disconnect(); throw IOException("HTTP $code") }
-                    conn = c
-                    break
-                }
-                val c = conn ?: throw IOException("Too many redirects")
-                val total = c.contentLengthLong
-                c.inputStream.use { input ->
-                    val out = app.contentResolver.openOutputStream(doc, "w") ?: throw IOException("Cannot write")
-                    out.use { o ->
-                        val buf = ByteArray(64 * 1024)
-                        var done = 0L
-                        var lastUi = 0L
-                        while (true) {
-                            ensureActive()
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            o.write(buf, 0, n)
-                            done += n
-                            val now = System.currentTimeMillis()
-                            if (now - lastUi > 400) {
-                                lastUi = now
-                                updateItem(id) {
-                                    it.copy(
-                                        downloadedBytes = done,
-                                        totalBytes = total,
-                                        progress = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
-                                    )
-                                }
+                while (true) {
+                    ensureActive()
+                    try {
+                        total = downloadOnce(item.url, counter.get(), total, openOut, counter) { done, tot ->
+                            updateItem(id) {
+                                it.copy(
+                                    status = DownloadManager.STATUS_RUNNING,
+                                    downloadedBytes = done,
+                                    totalBytes = tot,
+                                    progress = if (tot > 0) (done.toFloat() / tot).coerceIn(0f, 1f) else 0f
+                                )
                             }
                         }
-                        o.flush()
+                        ok = true
+                        break
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        // Lost connection / server hiccup: wait and resume from where we stopped
+                        if (total > 0 && counter.get() >= total) { ok = true; break }
+                        if (++attempts > 8) throw e
+                        updateItem(id) { it.copy(status = DownloadManager.STATUS_PAUSED) }
+                        delay(3000L * attempts)
                     }
                 }
-                c.disconnect()
-                ok = true
             } catch (e: CancellationException) {
-                SdCardStorage.deleteDocument(app, doc)
                 throw e
             } catch (_: Exception) {
                 ok = false
             }
-            sdJobs.remove(id)
+            jobs.remove(id)
             if (ok) {
-                updateItem(id) { it.copy(status = DownloadManager.STATUS_SUCCESSFUL, progress = 1f) }
-                MediaScannerConnection.scanFile(app, arrayOf("$folder/$name"), null, null)
+                updateItem(id) {
+                    it.copy(
+                        status = DownloadManager.STATUS_SUCCESSFUL,
+                        progress = 1f,
+                        downloadedBytes = counter.get(),
+                        totalBytes = if (it.totalBytes > 0) it.totalBytes else counter.get()
+                    )
+                }
+                MediaScannerConnection.scanFile(app, arrayOf(item.path), null, null)
             } else {
-                SdCardStorage.deleteDocument(app, doc)
                 updateItem(id) { it.copy(status = DownloadManager.STATUS_FAILED) }
             }
         }
-        return null
+    }
+
+    /**
+     * One HTTP attempt, starting at byte [offset] (Range request when > 0).
+     * Returns the total size when known (or -1).
+     */
+    private suspend fun downloadOnce(
+        url: String,
+        offset: Long,
+        knownTotal: Long,
+        openOut: (append: Boolean) -> OutputStream?,
+        counter: AtomicLong,
+        onProgress: (done: Long, total: Long) -> Unit
+    ): Long {
+        // Follow redirects ourselves (HttpURLConnection will not switch http -> https)
+        var target = url
+        var conn: HttpURLConnection? = null
+        for (hop in 0..5) {
+            val c = URL(target).openConnection() as HttpURLConnection
+            c.connectTimeout = 15000
+            c.readTimeout = 30000
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) EvaPlayer")
+            if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
+            c.connect()
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location")
+                c.disconnect()
+                if (loc.isNullOrBlank()) throw IOException("Bad redirect")
+                target = URL(URL(target), loc).toString()
+                continue
+            }
+            if (code !in 200..299) { c.disconnect(); throw IOException("HTTP $code") }
+            conn = c
+            break
+        }
+        val c = conn ?: throw IOException("Too many redirects")
+        // 206 = server honoured the Range request. 200 = it sent the whole file again, so start over.
+        val resumed = offset > 0 && c.responseCode == 206
+        val startAt = if (resumed) offset else 0L
+        val total = when {
+            resumed -> {
+                val cr = c.getHeaderField("Content-Range") // bytes 100-999/1000
+                cr?.substringAfter('/', "")?.toLongOrNull() ?: if (knownTotal > 0) knownTotal else -1L
+            }
+            else -> c.contentLengthLong
+        }
+        counter.set(startAt)
+        try {
+            c.inputStream.use { input ->
+                val out = openOut(resumed) ?: throw IOException("Cannot write")
+                out.use { o ->
+                    val buf = ByteArray(64 * 1024)
+                    var lastUi = 0L
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        o.write(buf, 0, n)
+                        val done = counter.addAndGet(n.toLong())
+                        val now = System.currentTimeMillis()
+                        if (now - lastUi > 400) {
+                            lastUi = now
+                            onProgress(done, total)
+                        }
+                    }
+                    o.flush()
+                }
+            }
+        } finally {
+            c.disconnect()
+        }
+        if (total > 0 && counter.get() < total) throw IOException("Connection closed early")
+        onProgress(counter.get(), total)
+        return total
     }
 
     private fun updateItem(id: Long, f: (Item) -> Item) {
@@ -191,62 +274,20 @@ object UrlDownloads {
     }
 
     fun cancel(context: Context, id: Long) {
-        if (id < 0) {
-            sdJobs.remove(id)?.cancel()
-            _items.update { list -> list.filter { it.id != id } }
-            return
+        val item = get(id)
+        jobs.remove(id)?.cancel()
+        _items.update { list -> list.filter { it.id != id } }
+        liveBytes.remove(id)
+        // Remove the unfinished file
+        if (item != null && !item.isDone) {
+            try {
+                if (item.sdDoc != null) SdCardStorage.deleteDocument(context.applicationContext, Uri.parse(item.sdDoc))
+                else File(item.path).delete()
+            } catch (_: Exception) { }
         }
-        try {
-            (context.applicationContext.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).remove(id)
-        } catch (_: Exception) { }
-        _items.value = _items.value.filter { it.id != id }
     }
 
     fun clearFinished() {
         _items.value = _items.value.filter { it.isActive }
-    }
-
-    private fun ensurePolling(app: Context, dm: DownloadManager) {
-        if (pollJob?.isActive == true) return
-        pollJob = scope.launch {
-            while (_items.value.any { it.isActive }) {
-                refresh(app, dm)
-                delay(700)
-            }
-            refresh(app, dm)
-        }
-    }
-
-    private fun refresh(app: Context, dm: DownloadManager) {
-        val ids = _items.value.map { it.id }.filter { it > 0 }
-        if (ids.isEmpty()) return
-        data class Info(val status: Int, val done: Long, val total: Long)
-        val infos = HashMap<Long, Info>()
-        try {
-            dm.query(DownloadManager.Query().setFilterById(*ids.toLongArray()))?.use { c ->
-                val idCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_ID)
-                val stCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)
-                val doneCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
-                val totCol = c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
-                while (c.moveToNext()) {
-                    infos[c.getLong(idCol)] = Info(c.getInt(stCol), c.getLong(doneCol), c.getLong(totCol))
-                }
-            }
-        } catch (_: Exception) { }
-        if (infos.isEmpty()) return
-        _items.update { list ->
-            list.map { old ->
-                val info = infos[old.id] ?: return@map old
-                val prog = when {
-                    info.status == DownloadManager.STATUS_SUCCESSFUL -> 1f
-                    info.total > 0 -> (info.done.toFloat() / info.total).coerceIn(0f, 1f)
-                    else -> 0f
-                }
-                if (info.status == DownloadManager.STATUS_SUCCESSFUL && !old.isDone) {
-                    MediaScannerConnection.scanFile(app, arrayOf(old.path), null, null)
-                }
-                old.copy(status = info.status, downloadedBytes = info.done, totalBytes = info.total, progress = prog)
-            }
-        }
     }
 }
