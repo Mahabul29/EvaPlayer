@@ -77,21 +77,21 @@ fun EvaBottomNavBar(
     val rimTop = if (light) Color.White else Color.White.copy(alpha = 0.38f)
     val rimBottom = if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
     val selectedGlass = if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
-    val pillShape = RoundedCornerShape(36.dp)
+    val pillShape = RoundedCornerShape(30.dp)
 
     // Floating pill: the outer Box only provides spacing around it
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)
+            .padding(start = 28.dp, end = 28.dp, top = 4.dp, bottom = 8.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
+                .height(58.dp)
                 .shadow(
-                    elevation = 14.dp,
+                    elevation = 10.dp,
                     shape = pillShape,
                     ambientColor = Color.Black,
                     spotColor = Color.Black
@@ -104,7 +104,7 @@ fun EvaBottomNavBar(
                     brush = Brush.verticalGradient(listOf(rimTop, rimBottom)),
                     shape = pillShape
                 )
-                .padding(horizontal = 6.dp, vertical = 6.dp),
+                .padding(horizontal = 5.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -118,27 +118,27 @@ fun EvaBottomNavBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(30.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(if (isSelected) selectedGlass else Color.Transparent)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null
                         ) { onTabSelected(item.tab) }
-                        .padding(vertical = 4.dp)
+                        .padding(vertical = 2.dp)
                 ) {
                     Icon(
                         imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
                         contentDescription = item.label,
                         tint = if (isSelected) GreenAccent else TextSecondary,
-                        modifier = Modifier.size(26.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                     Text(
                         text = item.label,
-                        fontSize = 12.sp,
+                        fontSize = 10.sp,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                         color = if (isSelected) TextPrimary else TextSecondary,
                         maxLines = 1,
-                        modifier = Modifier.padding(top = 3.dp)
+                        modifier = Modifier.padding(top = 1.dp)
                     )
                 }
             }
