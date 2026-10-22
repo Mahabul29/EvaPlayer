@@ -281,29 +281,30 @@ fun VideoControlSheet(
         sheetState = sheetState,
         containerColor = Color(0xFF1A1A1A),
         shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = null
+        dragHandle = null,
+        sheetMaxWidth = 400.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(horizontal = 10.dp, vertical = 6.dp)
         ) {
             Text(
                 text = "Video Controls",
                 color = TextPrimary,
-                fontSize = 15.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp)
+                modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 4.dp)
             )
 
-            HorizontalDivider(color = DividerDark, modifier = Modifier.padding(bottom = 8.dp))
+            HorizontalDivider(color = DividerDark, modifier = Modifier.padding(bottom = 4.dp))
 
             // 4-Column Grid
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 items(gridItems.size) { index ->
                     val item = gridItems[index]
@@ -315,12 +316,12 @@ fun VideoControlSheet(
                                 onDismiss()
                                 item.onClick()
                             }
-                            .padding(vertical = 4.dp, horizontal = 4.dp)
+                            .padding(vertical = 3.dp, horizontal = 2.dp)
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .background(if (item.isActive) GreenAccent.copy(alpha = 0.2f) else Color(0xFF262626))
                         ) {
@@ -328,16 +329,16 @@ fun VideoControlSheet(
                                 imageVector = item.icon,
                                 contentDescription = item.title,
                                 tint = if (item.isActive) GreenAccent else Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(3.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
 
                         Text(
                             text = item.title,
                             color = if (item.isActive) GreenAccent else TextPrimary,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             fontWeight = if (item.isActive) FontWeight.Bold else FontWeight.Normal,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
@@ -347,7 +348,7 @@ fun VideoControlSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }
