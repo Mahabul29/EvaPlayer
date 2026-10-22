@@ -48,9 +48,9 @@ fun AudioLanguageSheet(
                 onClick = { onSelectTrack(index) }
             )
         }
-        HorizontalDivider(color = DividerDark, modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp))
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-            Text("Audio delay: ${delay.toInt()} ms", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        HorizontalDivider(color = DividerDark, modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            Text("Audio delay: ${delay.toInt()} ms", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Slider(
                 value = delay.coerceIn(-500f, 500f),
                 onValueChange = { delay = it },
@@ -59,7 +59,7 @@ fun AudioLanguageSheet(
                 colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
             )
             Row {
-                TextButton(onClick = onLoadExternalAudio) { Text("Load external audio", color = GreenAccent) }
+                TextButton(onClick = onLoadExternalAudio) { Text("Load external audio", color = GreenAccent, fontSize = 12.sp) }
             }
             Spacer(Modifier.height(2.dp))
         }
