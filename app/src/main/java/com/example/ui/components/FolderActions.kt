@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -170,7 +171,8 @@ fun FolderMoveDialog(
     folder: FolderItem,
     destinations: List<FolderItem>,
     onSelect: (FolderItem) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSdCard: (() -> Unit)? = null
 ) {
     var creating by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var newName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
@@ -180,6 +182,20 @@ fun FolderMoveDialog(
         title = { Text("Move \"${folder.name}\" to…", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
             Column {
+            if (onSdCard != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onSdCard() }
+                        .padding(vertical = 10.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.SdCard, null, tint = GreenAccent)
+                    Spacer(Modifier.width(12.dp))
+                    Text("SD card…", color = GreenAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
             // Create a brand-new target folder (next to the current folder) and move straight into it
             if (creating) {
                 androidx.compose.material3.OutlinedTextField(
