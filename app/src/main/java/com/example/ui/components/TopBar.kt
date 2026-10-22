@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -141,17 +143,44 @@ fun EvaTopBar(
 
                 val isBrand = !canNavigateBack && title == "EvaPlayer"
                 if (isBrand) {
-                    // Text only, no logo: "Eva" white + "PLAYER" accent (ArcPlayer style)
-                    Text(
-                        text = buildAnnotatedString {
-                            withStyle(SpanStyle(color = TextPrimary)) { append("Eva") }
-                            withStyle(SpanStyle(color = GreenAccent)) { append("PLAYER") }
-                        },
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
+                    // Glass logo: frosted capsule with a rim light and a soft top highlight
+                    val glassShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+                    val light = com.example.ui.theme.ThemeState.isLight
+                    Box(modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .clip(glassShape)
+                                .background(
+                                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(
+                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 0.85f else 0.20f),
+                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 0.55f else 0.06f)
+                                        )
+                                    )
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        listOf(
+                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 1f else 0.50f),
+                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 0.10f else 0.05f)
+                                        )
+                                    ),
+                                    shape = glassShape
+                                )
+                                .padding(horizontal = 14.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = TextPrimary)) { append("Eva") }
+                                    withStyle(SpanStyle(color = GreenAccent)) { append("PLAYER") }
+                                },
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 } else {
                     Text(
                         text = title,
