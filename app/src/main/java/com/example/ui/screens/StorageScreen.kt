@@ -193,9 +193,27 @@ fun StorageScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        CategoryStat("Video", formatBytes(videoBytes), Modifier.weight(1f))
-                        CategoryStat("Music", formatBytes(audioBytes), Modifier.weight(1f))
-                        CategoryStat("Image", formatBytes(imageBytes), Modifier.weight(1f))
+                        CategoryStat("Video", formatBytes(videoBytes), Modifier.weight(1f)) {
+                            // Open the Videos tab
+                            viewModel.navigateBack()
+                            viewModel.selectTab(com.example.ui.viewmodel.MainTab.VIDEOS)
+                        }
+                        CategoryStat("Music", formatBytes(audioBytes), Modifier.weight(1f)) {
+                            viewModel.navigateTo(ScreenRoute.Music)
+                        }
+                        CategoryStat("Image", formatBytes(imageBytes), Modifier.weight(1f)) {
+                            // Open the phone's gallery / photo app
+                            try {
+                                context.startActivity(
+                                    android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                        setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+                                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    }
+                                )
+                            } catch (e: Exception) {
+                                viewModel.showToast("No photo app found")
+                            }
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(14.dp))
@@ -270,8 +288,13 @@ fun StorageScreen(
 }
 
 @Composable
-private fun CategoryStat(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier = modifier) {
+private fun CategoryStat(label: String, value: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .padding(vertical = 4.dp, horizontal = 2.dp)
+    ) {
         Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
         Text(value, color = TextSecondary, fontSize = 12.sp)
     }
