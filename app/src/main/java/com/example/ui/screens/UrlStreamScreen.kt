@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.SdCard
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
@@ -142,7 +143,7 @@ private fun DownloadsSection() {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             when {
-                                d.isDone -> "Completed • Movies/EvaPlayer/Downloads"
+                                d.isDone -> if (d.onSd) "Completed • Saved to SD card" else "Completed • Movies/EvaPlayer/Downloads"
                                 d.totalBytes > 0 -> "${(d.progress * 100).toInt()}%  •  ${formatMb(d.downloadedBytes)} / ${formatMb(d.totalBytes)}"
                                 d.status == android.app.DownloadManager.STATUS_PAUSED -> "Paused, waiting for network"
                                 else -> "Starting..."
@@ -170,6 +171,16 @@ fun UrlStreamScreen(
     val streamHistory by viewModel.streamHistory.collectAsState()
     var showSaveLinkDialog by remember { mutableStateOf<StreamItem?>(null) }
     var batchInput by remember { mutableStateOf("") }
+    var pendingDownload by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    pendingDownload?.let { (dlUrl, dlTitle) ->
+        com.example.ui.components.DownloadLocationDialog(
+            url = dlUrl,
+            title = dlTitle,
+            onDismiss = { pendingDownload = null },
+            onMessage = { viewModel.showToast(it) }
+        )
+    }
 
     Column(
         modifier = modifier
@@ -246,7 +257,8 @@ fun UrlStreamScreen(
                                 val raw = urlInput.trim()
                                 coroutineScope.launch {
                                     val r = com.example.data.StreamLink.resolve(raw)
-                                    startUrlDownload(context, viewModel, r.url, r.title)
+                                    // Ask: phone storage or SD card
+                                    pendingDownload = r.url to r.title
                                 }
                             }
                         },
@@ -367,7 +379,7 @@ fun UrlStreamScreen(
                                     )
                                     viewModel.navigateTo(ScreenRoute.Player(video = video))
                                 },
-                                onDownload = { startUrlDownload(context, viewModel, item.url, item.title) },
+                                onDownload = { pendingDownload = item.url to item.title },
                                 onSaveToggle = {
                                     coroutineScope.launch {
                                         viewModel.playbackRepo.saveStreamRecord(
@@ -425,7 +437,7 @@ fun UrlStreamScreen(
                                     )
                                     viewModel.navigateTo(ScreenRoute.Player(video = video))
                                 },
-                                onDownload = { startUrlDownload(context, viewModel, item.url, item.title) },
+                                onDownload = { pendingDownload = item.url to item.title },
                                 onSaveToggle = {
                                     coroutineScope.launch {
                                         viewModel.playbackRepo.saveStreamRecord(
