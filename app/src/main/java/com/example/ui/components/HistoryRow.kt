@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -139,6 +141,27 @@ fun HistoryVideoCard(
             ) {
                 VideoThumbnail(video)
 
+                // Type badge: music note for music, link for URL streams
+                val isMusic = video.folderPath == com.example.ui.viewmodel.MUSIC_HISTORY_FOLDER
+                if (isMusic || video.isStream) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .padding(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isMusic) Icons.Default.MusicNote else Icons.Default.Link,
+                            contentDescription = null,
+                            tint = if (isMusic) Color(0xFFE91E63) else Color(0xFF7C4DFF),
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
+
+                if (video.durationMs > 0L) {
                 // Time left badge
                 Box(
                     modifier = Modifier
@@ -154,6 +177,8 @@ fun HistoryVideoCard(
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Medium
                     )
+                }
+
                 }
 
                 // 2dp resume progress bar
