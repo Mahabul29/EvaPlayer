@@ -40,8 +40,6 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.SurroundSound
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.PhotoCamera
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -101,7 +99,6 @@ fun SettingsScreen(
     val secAppearance = stringResource(R.string.section_appearance)
     val secAudio = stringResource(R.string.section_audio)
     val secScreen = stringResource(R.string.section_screen)
-    val secPlayerButtons = "Player Buttons"
     val secMore = "More"
     val secAbout = "About"
 
@@ -140,17 +137,6 @@ fun SettingsScreen(
         SettingEntry(secScreen, Icons.Default.Info, "Show Battery & Time", "Display status in player overlay",
             checked = settings.showBatteryAndTime,
             onToggle = { coroutineScope.launch { viewModel.settingsRepo.updateShowBatteryAndTime(it) } }),
-
-        // === PLAYER BUTTONS (shown in the player top bar when on) ===
-        SettingEntry(secPlayerButtons, Icons.Default.Timer, "Sleep Timer Button", "Show the timer button in the player top bar",
-            checked = settings.showTimerButton,
-            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updateShowTimerButton(it) } }),
-        SettingEntry(secPlayerButtons, Icons.Default.Repeat, "A-B Repeat Button", "Show the repeat button in the player top bar",
-            checked = settings.showAbRepeatButton,
-            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updateShowAbRepeatButton(it) } }),
-        SettingEntry(secPlayerButtons, Icons.Default.PhotoCamera, "Screenshot Button", "Show the screenshot button in the player top bar",
-            checked = settings.showScreenshotButton,
-            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updateShowScreenshotButton(it) } }),
 
         // === MORE ===
         SettingEntry(secMore, Icons.Default.Subtitles, "Subtitles", "Text size, color, background & position",
