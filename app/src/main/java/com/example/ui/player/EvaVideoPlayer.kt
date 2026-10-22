@@ -211,6 +211,17 @@ fun EvaVideoPlayer(
     var bufferedPositionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(currentVideo.durationMs.coerceAtLeast(1L)) }
     var isBuffering by remember { mutableStateOf(true) }
+
+    /**
+     * Seeks without ever jumping to the wrong place: the target is clamped to 0..(duration - 300ms)
+     * using the player's real duration. If the duration is unknown (some MKV/TS/stream files) the
+     * upper limit is skipped instead of collapsing to 0 and restarting the video.
+     */
+    fun seekSafely(target: Long) {
+        val d = exoPlayer.duration
+        val upper = if (d != C.TIME_UNSET && d > 0L) (d - 300L).coerceAtLeast(0L) else Long.MAX_VALUE
+        exoPlayer.seekTo(target.coerceIn(0L, upper))
+    }
     var playbackError by remember { mutableStateOf<String?>(null) }
 
     // Controls UI state
@@ -342,7 +353,8 @@ fun EvaVideoPlayer(
     }
 
     // Load media into player
-    LaunchedEffect(currentVideo.uriString, isHardwareDecoder) {
+    LaunchedEffect(currentVideo.uriString) {
+        durationMs = currentVideo.durationMs.coerceAtLeast(1L)
         val rawUri = currentVideo.uriString.ifEmpty { currentVideo.path }
         val mediaUri = if (rawUri.startsWith("/")) {
             Uri.fromFile(java.io.File(rawUri))
@@ -368,7 +380,7 @@ fun EvaVideoPlayer(
             if (exoPlayer.isPlaying) {
                 currentPositionMs = exoPlayer.currentPosition
                 bufferedPositionMs = exoPlayer.bufferedPosition
-                durationMs = exoPlayer.duration.coerceAtLeast(1L)
+                exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L }?.let { durationMs = it }
                 isPlaying = true
 
                 // A-B Repeat loop check
@@ -381,6 +393,7 @@ fun EvaVideoPlayer(
                 isPlaying = false
                 currentPositionMs = exoPlayer.currentPosition
                 bufferedPositionMs = exoPlayer.bufferedPosition
+                exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L }?.let { durationMs = it }
             }
 
             // Auto-hide controls after 3 seconds
@@ -421,6 +434,7 @@ fun EvaVideoPlayer(
 
     // Player event listener
     DisposableEffect(exoPlayer) {
+        val player = exoPlayer
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = (state == Player.STATE_BUFFERING)
@@ -452,10 +466,10 @@ fun EvaVideoPlayer(
                 isBuffering = false
             }
         }
-        exoPlayer.addListener(listener)
+        player.addListener(listener)
         onDispose {
-            exoPlayer.removeListener(listener)
-            exoPlayer.release()
+            player.removeListener(listener)
+            player.release()
         }
     }
 
@@ -554,8 +568,7 @@ fun EvaVideoPlayer(
                                     skipDebounceJob?.cancel()
                                     skipDebounceJob = coroutineScope.launch {
                                         delay(600)
-                                        val target = (exoPlayer.currentPosition + accumulatedSkipMs).coerceIn(0L, durationMs)
-                                        exoPlayer.seekTo(target)
+                                        seekSafely(exoPlayer.currentPosition + accumulatedSkipMs)
                                     showResumePrompt = false
                                         accumulatedSkipMs = 0L
                                         hudDoubleTap = null
@@ -891,8 +904,7 @@ fun EvaVideoPlayer(
                                 seconds = settings.skipDurationSeconds,
                                 isForward = false,
                                 onClick = {
-                                    val target = (exoPlayer.currentPosition - settings.skipDurationSeconds * 1000L).coerceAtLeast(0L)
-                                    exoPlayer.seekTo(target)
+                                    seekSafely(exoPlayer.currentPosition - settings.skipDurationSeconds * 1000L)
                                     showResumePrompt = false
                                     lastInteractionTime = System.currentTimeMillis()
                                 }
@@ -926,8 +938,7 @@ fun EvaVideoPlayer(
                                 seconds = settings.skipDurationSeconds,
                                 isForward = true,
                                 onClick = {
-                                    val target = (exoPlayer.currentPosition + settings.skipDurationSeconds * 1000L).coerceAtMost(durationMs)
-                                    exoPlayer.seekTo(target)
+                                    seekSafely(exoPlayer.currentPosition + settings.skipDurationSeconds * 1000L)
                                     showResumePrompt = false
                                     lastInteractionTime = System.currentTimeMillis()
                                 }
@@ -958,7 +969,7 @@ fun EvaVideoPlayer(
                                 bufferedPositionMs = bufferedPositionMs,
                                 durationMs = durationMs,
                                 onSeek = { target ->
-                                    exoPlayer.seekTo(target)
+                                    seekSafely(target)
                                     showResumePrompt = false
                                     lastInteractionTime = System.currentTimeMillis()
                                 },
