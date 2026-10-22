@@ -143,43 +143,17 @@ fun EvaTopBar(
 
                 val isBrand = !canNavigateBack && title == "EvaPlayer"
                 if (isBrand) {
-                    // Glass logo: frosted capsule with a rim light and a soft top highlight
-                    val glassShape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
-                    val light = com.example.ui.theme.ThemeState.isLight
+                    // Plain logo (no glass effect)
                     Box(modifier = Modifier.weight(1f)) {
-                        Box(
-                            modifier = Modifier
-                                .clip(glassShape)
-                                .background(
-                                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        listOf(
-                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 0.85f else 0.20f),
-                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 0.55f else 0.06f)
-                                        )
-                                    )
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                                        listOf(
-                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 1f else 0.50f),
-                                            androidx.compose.ui.graphics.Color.White.copy(alpha = if (light) 0.10f else 0.05f)
-                                        )
-                                    ),
-                                    shape = glassShape
-                                )
-                                .padding(horizontal = 14.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = TextPrimary)) { append("Eva") }
-                                    withStyle(SpanStyle(color = GreenAccent)) { append("PLAYER") }
-                                },
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
-                            )
-                        }
+                        Text(
+                            text = buildAnnotatedString {
+                                withStyle(SpanStyle(color = TextPrimary)) { append("Eva") }
+                                withStyle(SpanStyle(color = GreenAccent)) { append("PLAYER") }
+                            },
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
                     }
                 } else {
                     Text(
