@@ -43,9 +43,9 @@ fun SubtitlesPlayerSheet(
                 onClick = { onSelectSubtitleTrack(track) }
             )
         }
-        HorizontalDivider(color = DividerDark, modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp))
-        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp)) {
-            Text("Subtitle delay: ${delay.toInt()} ms", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        HorizontalDivider(color = DividerDark, modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            Text("Subtitle delay: ${delay.toInt()} ms", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Slider(
                 value = delay.coerceIn(-5000f, 5000f),
                 onValueChange = { delay = it },
@@ -54,8 +54,8 @@ fun SubtitlesPlayerSheet(
                 colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
             )
             Row {
-                TextButton(onClick = onLoadFromFile) { Text("Load file", color = GreenAccent) }
-                TextButton(onClick = onOpenStyleSettings) { Text("Style", color = GreenAccent) }
+                TextButton(onClick = onLoadFromFile) { Text("Load file", color = GreenAccent, fontSize = 12.sp) }
+                TextButton(onClick = onOpenStyleSettings) { Text("Style", color = GreenAccent, fontSize = 12.sp) }
             }
         }
     }
