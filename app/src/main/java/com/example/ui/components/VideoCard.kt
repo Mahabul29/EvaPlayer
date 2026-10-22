@@ -62,21 +62,20 @@ fun VideoListCard(
     modifier: Modifier = Modifier,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    position: GroupPos = GroupPos.Single
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) GreenAccent.copy(alpha = 0.18f) else Color.Transparent
-        ),
-        shape = RoundedCornerShape(12.dp),
+    Box(
         modifier = modifier
             .fillMaxWidth()
+            .clip(position.shape())
+            .background(if (isSelected) GreenAccent.copy(alpha = 0.18f) else DarkSurface)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Thumbnail with Duration badge and 2dp resume bar
@@ -180,6 +179,7 @@ fun VideoListCard(
                 }
             }
         }
+        GroupDivider(position, inset = 124.dp)
     }
 }
 
