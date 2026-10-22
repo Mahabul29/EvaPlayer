@@ -100,11 +100,18 @@ fun HomeScreen(
     ) {
     Scaffold(
         bottomBar = {
+            val selectedForBar by viewModel.selectedUris.collectAsState()
+            val visibleForBar by viewModel.displayedVideos.collectAsState()
             androidx.compose.foundation.layout.Column {
-                EvaBottomNavBar(
-                    selectedTab = selectedTab,
-                    onTabSelected = { viewModel.selectTab(it) }
-                )
+                if (selectedTab == MainTab.VIDEOS && selectedForBar.isNotEmpty()) {
+                    // Select all / Share / Delete while videos are selected
+                    com.example.ui.components.SelectionBottomBar(viewModel = viewModel, visibleVideos = visibleForBar)
+                } else {
+                    EvaBottomNavBar(
+                        selectedTab = selectedTab,
+                        onTabSelected = { viewModel.selectTab(it) }
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
