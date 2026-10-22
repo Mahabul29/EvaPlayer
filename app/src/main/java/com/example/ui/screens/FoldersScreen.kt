@@ -23,6 +23,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.FolderItem
 import com.example.data.model.VideoItem
 import com.example.ui.components.EvaTopBar
+import com.example.ui.components.GroupPos
+import com.example.ui.components.groupPos
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.example.ui.components.FolderCard
 import com.example.ui.components.HistoryRowSection
 import com.example.ui.components.QuickActionRow
@@ -134,36 +137,45 @@ fun FoldersScreen(
             // Section title
             item(key = "folders_title") {
                 Text(
-                    text = "Folders (${displayedFolders.size})",
-                    color = TextPrimary,
-                    fontSize = 16.sp,
+                    text = "FOLDERS (${displayedFolders.size})",
+                    color = TextSecondary,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+                    letterSpacing = 1.2.sp,
+                    modifier = Modifier.padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
                 )
             }
 
             // Folder cards with an ad slipped in after every few folders
             val folderFeed = com.example.ads.withAdSlots(displayedFolders, com.example.ads.AdMobConfig.FOLDER_EVERY)
-            items(
+            itemsIndexed(
                 folderFeed,
-                key = { e ->
+                key = { _, e ->
                     when (e) {
                         is com.example.ads.FeedEntry.Item -> e.value.path
                         is com.example.ads.FeedEntry.AdSlot -> "folder_ad_${e.index}"
                     }
                 }
-            ) { entry ->
+            ) { idx, entry ->
                 when (entry) {
                     is com.example.ads.FeedEntry.Item -> {
                         val folder = entry.value
+                        val pos = groupPos(
+                            prevIsRow = folderFeed.getOrNull(idx - 1) is com.example.ads.FeedEntry.Item,
+                            nextIsRow = folderFeed.getOrNull(idx + 1) is com.example.ads.FeedEntry.Item
+                        )
                         FolderCard(
+                            position = pos,
                             folder = folder,
                             onClick = {
                                 viewModel.navigateTo(ScreenRoute.FolderDetail(folder.name, folder.path))
                             },
                             onLongClick = { viewModel.openFolderSheet(folder) },
                             onMenuClick = { viewModel.openFolderSheet(folder) },
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                            modifier = Modifier.padding(
+                                start = 16.dp, end = 16.dp,
+                                bottom = if (pos == GroupPos.Single || pos == GroupPos.Last) 12.dp else 0.dp
+                            )
                         )
                     }
                     is com.example.ads.FeedEntry.AdSlot ->
