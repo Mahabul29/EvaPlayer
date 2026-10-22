@@ -53,6 +53,8 @@ sealed class ScreenRoute {
     data class Player(val video: VideoItem, val playlist: List<VideoItem> = emptyList(), val startIndex: Int = 0) : ScreenRoute()
 }
 
+const val MUSIC_HISTORY_FOLDER = "__music__"
+
 enum class MainTab {
     FOLDERS, VIDEOS, FILE_SHARE, SETTINGS
 }
@@ -1091,8 +1093,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Opens an item from Recently Played: music goes to the music player, everything else to the video player. */
+    fun openHistoryItem(video: VideoItem, playlist: List<VideoItem>) {
+        if (video.folderPath == MUSIC_HISTORY_FOLDER) {
+            playAudio(
+                AudioItem(
+                    id = video.uriString, title = video.title, artist = "", album = "",
+                    uriString = video.uriString, path = video.path,
+                    durationMs = video.durationMs, sizeBytes = video.sizeBytes
+                )
+            )
+            navigateTo(ScreenRoute.Music)
+        } else {
+            navigateTo(ScreenRoute.Player(video = video, playlist = playlist.filter { it.folderPath != MUSIC_HISTORY_FOLDER }))
+        }
+    }
+
     // Music Player controls
     fun playAudio(audio: AudioItem) {
+        // Remember it in Recently Played
+        viewModelScope.launch {
+            try {
+                playbackRepo.savePlaybackPosition(
+                    VideoItem(
+                        id = audio.uriString, title = audio.title, path = audio.path, uriString = audio.uriString,
+                        durationMs = audio.durationMs, sizeBytes = audio.sizeBytes, dateModified = 0L,
+                        folderName = "Music", folderPath = MUSIC_HISTORY_FOLDER,
+                        isStream = audio.uriString.startsWith("http")
+                    ),
+                    0L
+                )
+            } catch (_: Exception) {}
+        }
         _currentAudio.value = audio
         _audioPositionMs.value = 0L
         try {
