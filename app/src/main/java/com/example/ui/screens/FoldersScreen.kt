@@ -112,13 +112,11 @@ fun FoldersScreen(
                     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                         HistoryRowSection(
                             historyVideos = historyVideos,
-                            onVideoClick = { video ->
-                                viewModel.navigateTo(ScreenRoute.Player(video = video, playlist = historyVideos))
-                            },
+                            onVideoClick = { video -> viewModel.openHistoryItem(video, historyVideos) },
                             onClearHistory = { viewModel.clearPlaybackHistory() },
                             onRemoveFromHistory = { video -> viewModel.removeFromHistory(video.uriString) },
                             onPlayFromStart = { video ->
-                                viewModel.navigateTo(ScreenRoute.Player(video = video.copy(lastPositionMs = 0L), playlist = historyVideos))
+                                viewModel.openHistoryItem(video.copy(lastPositionMs = 0L), historyVideos)
                             }
                         )
                         Spacer(modifier = Modifier.height(16.dp))
