@@ -161,11 +161,28 @@ fun SettingsScreen(
             })
     )
 
-    val q = query.trim()
-    val grouped = (if (q.isEmpty()) entries else entries.filter {
-        it.title.contains(q, ignoreCase = true) ||
-            it.subtitle.contains(q, ignoreCase = true) ||
-            it.section.contains(q, ignoreCase = true)
+    // Extra words people may search for (synonyms), keyed by the entry title
+    val synonyms = mapOf(
+        "Subtitles" to "subtitle caption captions cc srt text size color font",
+        "Privacy & Storage" to "privacy storage pin lock password hidden history biometric fingerprint private",
+        "Theme" to "dark light amoled black mode appearance",
+        "Accent Color" to "colour color blue green red purple orange pink",
+        "Display Language" to "language bangla hindi english translate",
+        "Audio Boost" to "volume loud sound boost",
+        "Audio Delay" to "sync delay lip",
+        "Skip Duration" to "seek double tap forward backward",
+        "Orientation" to "rotate rotation landscape portrait",
+        "Picture-in-Picture" to "pip floating mini window",
+        "Keep Screen On" to "awake wake sleep",
+        "Show Battery & Time" to "clock battery status",
+        "Background Playback" to "background audio screen off",
+        "Pause When Disconnected" to "headphone bluetooth earphone disconnect"
+    )
+    // Every word typed must match the title, subtitle, section or a synonym
+    val words = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+    val grouped = (if (words.isEmpty()) entries else entries.filter { e ->
+        val hay = (e.title + " " + e.subtitle + " " + e.section + " " + (synonyms[e.title] ?: "") + " " + (e.value ?: "")).lowercase()
+        words.all { hay.contains(it) }
     }).groupBy { it.section }
 
     Column(
