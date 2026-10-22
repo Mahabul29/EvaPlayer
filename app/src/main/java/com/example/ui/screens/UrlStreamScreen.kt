@@ -88,7 +88,7 @@ private fun startUrlDownload(
 private fun formatMb(bytes: Long): String = String.format("%.1f MB", bytes / (1024.0 * 1024.0))
 
 @Composable
-private fun DownloadsSection() {
+private fun DownloadsSection(viewModel: MainViewModel) {
     val context = LocalContext.current
     val downloads by com.example.data.UrlDownloads.items.collectAsState()
     if (downloads.isEmpty()) return
@@ -123,6 +123,33 @@ private fun DownloadsSection() {
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
+                        // Play now, even while the rest is still downloading
+                        if (d.canPlayNow) {
+                            IconButton(
+                                onClick = {
+                                    val uri = com.example.data.UrlDownloads.playbackUri(d).toString()
+                                    viewModel.navigateTo(
+                                        ScreenRoute.Player(
+                                            video = VideoItem(
+                                                id = "dl_${d.id}",
+                                                title = d.name,
+                                                path = uri,
+                                                uriString = uri,
+                                                durationMs = 0L,
+                                                sizeBytes = d.totalBytes.coerceAtLeast(0L),
+                                                dateModified = System.currentTimeMillis() / 1000,
+                                                folderName = "Downloads",
+                                                folderPath = "downloads",
+                                                format = d.name.substringAfterLast('.', "mp4").uppercase()
+                                            )
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(Icons.Default.PlayArrow, contentDescription = "Play", tint = GreenAccent, modifier = Modifier.size(20.dp))
+                            }
+                        }
                         IconButton(
                             onClick = { com.example.data.UrlDownloads.cancel(context, d.id) },
                             modifier = Modifier.size(28.dp)
@@ -144,7 +171,7 @@ private fun DownloadsSection() {
                         Text(
                             when {
                                 d.isDone -> if (d.onSd) "Completed • Saved to SD card" else "Completed • Movies/EvaPlayer/Downloads"
-                                d.totalBytes > 0 -> "${(d.progress * 100).toInt()}%  •  ${formatMb(d.downloadedBytes)} / ${formatMb(d.totalBytes)}"
+                                d.totalBytes > 0 -> "${(d.progress * 100).toInt()}%  •  ${formatMb(d.downloadedBytes)} / ${formatMb(d.totalBytes)}" + if (d.canPlayNow) "  •  Play ▶ to watch now" else ""
                                 d.status == android.app.DownloadManager.STATUS_PAUSED -> "Paused, waiting for network"
                                 else -> "Starting..."
                             },
@@ -308,7 +335,7 @@ fun UrlStreamScreen(
             }
         }
 
-        DownloadsSection()
+        DownloadsSection(viewModel)
 
         // Tabs: Stream History | Saved Links | Batch Add
         TabRow(
