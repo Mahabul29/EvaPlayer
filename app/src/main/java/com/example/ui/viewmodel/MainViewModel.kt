@@ -522,6 +522,85 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ---------------- Move videos (phone folders or SD card) ----------------
+    class SdMoveRequest(val videos: List<VideoItem>, val forcePick: Boolean)
+
+    private val _moveVideos = MutableStateFlow<List<VideoItem>?>(null)
+    val moveVideos: StateFlow<List<VideoItem>?> = _moveVideos.asStateFlow()
+
+    private val _sdMoveRequest = MutableStateFlow<SdMoveRequest?>(null)
+    val sdMoveRequest: StateFlow<SdMoveRequest?> = _sdMoveRequest.asStateFlow()
+
+    fun requestMoveVideos(videos: List<VideoItem>) {
+        if (videos.isEmpty()) return
+        closeActionSheet()
+        _moveVideos.value = videos
+    }
+
+    fun dismissMoveVideos() { _moveVideos.value = null }
+
+    /** Moves into another folder on the phone's storage. */
+    fun confirmMoveVideos(videos: List<VideoItem>, destination: FolderItem) {
+        _moveVideos.value = null
+        viewModelScope.launch {
+            val (moved, failed) = mediaRepo.moveVideos(videos, destination.path)
+            clearSelection()
+            refreshMedia()
+            showToast(
+                when {
+                    moved > 0 && failed == 0 -> "Moved $moved video(s) to ${destination.name}"
+                    moved > 0 -> "Moved $moved, $failed could not be moved"
+                    else -> "Could not move videos (storage access denied)"
+                }
+            )
+        }
+    }
+
+    /** Starts a move to the SD card: the screen shows the folder picker (or reuses the saved folder). */
+    fun requestSdMove(videos: List<VideoItem>, forcePick: Boolean = false) {
+        _moveVideos.value = null
+        _folderMoveTarget.value = null
+        _sdMoveRequest.value = SdMoveRequest(videos, forcePick)
+    }
+
+    fun cancelSdMove() { _sdMoveRequest.value = null }
+
+    /** Copies the videos into the SD card folder, then removes the originals. */
+    fun confirmMoveToTree(videos: List<VideoItem>, tree: android.net.Uri) {
+        _sdMoveRequest.value = null
+        viewModelScope.launch {
+            showToast(if (videos.size == 1) "Moving to SD card…" else "Moving ${videos.size} videos to SD card…")
+            val (copied, failed) = mediaRepo.copyVideosToTree(videos, tree)
+            val deleted = mutableListOf<VideoItem>()
+            val needSystem = mutableListOf<VideoItem>()
+            for (v in copied) {
+                if (mediaRepo.deleteVideo(v)) deleted.add(v) else needSystem.add(v)
+            }
+            removeDeletedVideos(deleted)
+            clearSelection()
+            if (needSystem.isNotEmpty()) {
+                // Files owned by other apps: the system asks once to allow removing the originals
+                val sender = mediaRepo.createDeleteRequest(needSystem)
+                if (sender != null) {
+                    pendingSystemDelete = needSystem
+                    pendingDeletedCount = deleted.size
+                    _deleteRequestSender.value = sender
+                    refreshMedia()
+                    return@launch
+                }
+            }
+            refreshMedia()
+            showToast(
+                when {
+                    copied.isEmpty() -> "Could not copy to the SD card"
+                    failed > 0 -> "Moved ${deleted.size} to SD card, $failed failed"
+                    needSystem.isNotEmpty() -> "Copied to SD card, but originals could not be removed"
+                    else -> "Moved ${deleted.size} video(s) to SD card"
+                }
+            )
+        }
+    }
+
     /** Selects every video in the folder and opens the normal delete confirmation. */
     fun requestFolderDelete(folder: FolderItem) {
         _folderSheet.value = null
