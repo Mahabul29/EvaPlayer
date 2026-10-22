@@ -28,6 +28,7 @@ class EvaPlayerApplication : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        appContext = applicationContext
         database = EvaDatabase.getDatabase(this)
         settingsRepository = SettingsRepository(this)
         mediaRepository = MediaRepository(this)
@@ -55,10 +56,21 @@ class EvaPlayerApplication : Application(), ImageLoaderFactory {
             }
             val manager = getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)
+            manager?.createNotificationChannel(
+                NotificationChannel(
+                    DOWNLOAD_CHANNEL_ID,
+                    "EvaPlayer Downloads",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply { description = "Progress of video downloads" }
+            )
         }
     }
 
     companion object {
         const val PLAYBACK_CHANNEL_ID = "evaplayer_media_channel"
+        const val DOWNLOAD_CHANNEL_ID = "evaplayer_download_channel"
+
+        lateinit var appContext: android.content.Context
+            private set
     }
 }
