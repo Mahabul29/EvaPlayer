@@ -151,7 +151,8 @@ fun HomeScreen(
             onRenameClick = { video -> viewModel.requestRenameVideo(video) },
             onShareClick = { video -> shareVideoFile(context, video) },
             onDeleteClick = { video -> viewModel.requestDeleteVideo(video) },
-            onHideClick = { video -> viewModel.hideVideo(video) }
+            onHideClick = { video -> viewModel.hideVideo(video) },
+            onMoveClick = { video -> viewModel.requestMoveVideos(listOf(video)) }
         )
     }
 
