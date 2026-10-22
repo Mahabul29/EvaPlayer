@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -220,7 +226,7 @@ fun VideoControlSheet(
     )
     // Share and Delete were removed from the player on purpose.
 
-    // Row 4: Take Screenshot | Remove from History | Rotation | Quality
+    // Row 4: Take Screenshot | Remove from History | Rotation
     gridItems.add(
         GridActionItem(
             title = "Screenshot",
@@ -245,27 +251,6 @@ fun VideoControlSheet(
             onClick = onCycleRotation
         )
     )
-    if (isHlsStream) {
-        gridItems.add(
-            GridActionItem(
-                title = "Quality ($selectedQuality)",
-                icon = Icons.Default.Speed,
-                isActive = false,
-                onClick = onOpenQuality
-            )
-        )
-    } else {
-        // Fallback slot if not HLS
-        gridItems.add(
-            GridActionItem(
-                title = "Quality (Auto)",
-                icon = Icons.Default.Speed,
-                isActive = false,
-                onClick = onOpenQuality
-            )
-        )
-    }
-
     // Row 5: Feedback
     gridItems.add(
         GridActionItem(
@@ -359,117 +344,135 @@ fun VideoControlSheet(
 fun EqualizerSheet(
     onDismiss: () -> Unit
 ) {
-    var bassBoostVal by remember { mutableFloatStateOf(50f) }
-    var audioBoostVal by remember { mutableFloatStateOf(100f) }
-    var selectedPreset by remember { mutableStateOf("Normal") }
-    val presets = listOf("Normal", "Bass", "Treble", "Vocal", "Rock", "Pop")
-
-    var band60 by remember { mutableFloatStateOf(0f) }
-    var band230 by remember { mutableFloatStateOf(0f) }
-    var band910 by remember { mutableFloatStateOf(0f) }
-    var band3600 by remember { mutableFloatStateOf(0f) }
-    var band14k by remember { mutableFloatStateOf(0f) }
-
-    AlertDialog(
+    val eng = EqualizerEngine
+    val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.92f).dp
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF1E1E1E),
-        title = { Text("Audio Equalizer & Boost", color = TextPrimary, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                // Presets row
-                Text("PRESETS", color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(vertical = 8.dp)
-                ) {
-                    items(presets) { p ->
-                        val isSel = p == selectedPreset
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        androidx.compose.material3.Surface(
+            color = Color(0xFF1A1A1A),
+            shape = RoundedCornerShape(18.dp),
+            modifier = Modifier
+                .fillMaxWidth(0.66f)
+                .androidx_widthIn(460)
+                .androidx_heightIn(maxH)
+        ) {
+            Column(
+                modifier = Modifier
+                    .androidx_scroll()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("Equalizer", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Switch(
+                        checked = eng.enabled,
+                        onCheckedChange = { eng.enabled = it; eng.apply() },
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.Black, checkedTrackColor = GreenAccent)
+                    )
+                }
+                if (!eng.available) {
+                    Text("This device does not allow equalizer effects for this video.", color = TextSecondary, fontSize = 12.sp,
+                        modifier = Modifier.padding(vertical = 6.dp))
+                }
+
+                // Presets
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                    items(eng.presets) { p ->
+                        val sel = p == eng.preset
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSel) GreenAccent else Color(0xFF2A2A2A))
-                                .clickable {
-                                    selectedPreset = p
-                                    when (p) {
-                                        "Bass" -> { band60 = 5f; band230 = 3f; band910 = 0f; band3600 = 0f; band14k = -1f; bassBoostVal = 80f }
-                                        "Treble" -> { band60 = -2f; band230 = 0f; band910 = 1f; band3600 = 4f; band14k = 6f }
-                                        "Vocal" -> { band60 = -1f; band230 = 2f; band910 = 5f; band3600 = 3f; band14k = 0f }
-                                        "Rock" -> { band60 = 4f; band230 = 2f; band910 = -1f; band3600 = 3f; band14k = 5f }
-                                        "Pop" -> { band60 = 2f; band230 = 3f; band910 = 4f; band3600 = 2f; band14k = 1f }
-                                        else -> { band60 = 0f; band230 = 0f; band910 = 0f; band3600 = 0f; band14k = 0f; bassBoostVal = 50f }
-                                    }
-                                }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (sel) GreenAccent else Color(0xFF2A2A2A))
+                                .clickable { eng.applyPreset(p) }
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            Text(text = p, color = if (isSel) Color.Black else Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text(p, color = if (sel) Color.Black else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // 5-band Equalizer
-                Text("5-BAND EQUALIZER", color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                // Vertical band sliders
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    BandControl("60Hz", band60) { band60 = it }
-                    BandControl("230Hz", band230) { band230 = it }
-                    BandControl("910Hz", band910) { band910 = it }
-                    BandControl("3.6kHz", band3600) { band3600 = it }
-                    BandControl("14kHz", band14k) { band14k = it }
+                    for (i in 0 until eng.bandLevels.size) {
+                        BandControl(
+                            label = eng.bandLabel(i),
+                            levelMb = eng.bandLevels[i],
+                            minMb = eng.minLevel,
+                            maxMb = eng.maxLevel
+                        ) { eng.setBand(i, it) }
+                    }
+                }
+                if (eng.bandLevels.isEmpty()) {
+                    Text("Start playing a video to adjust the bands.", color = TextSecondary, fontSize = 12.sp)
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Bass Boost
-                Text("BASS BOOST (${bassBoostVal.toInt()}%)", color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+                Text("Bass boost  ${eng.bassPercent.toInt()}%", color = GreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Slider(
-                    value = bassBoostVal,
-                    onValueChange = { bassBoostVal = it },
+                    value = eng.bassPercent,
+                    onValueChange = { eng.bassPercent = it; eng.apply() },
                     valueRange = 0f..100f,
                     colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
                 )
-
-                // Audio Boost up to 200%
-                Text("AUDIO BOOST (${audioBoostVal.toInt()}%)", color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text("Volume boost  ${eng.boostPercent.toInt()}%", color = GreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Slider(
-                    value = audioBoostVal,
-                    onValueChange = { audioBoostVal = it },
+                    value = eng.boostPercent,
+                    onValueChange = { eng.boostPercent = it; eng.apply() },
                     valueRange = 100f..200f,
                     colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
-            ) {
-                Text("Apply", color = Color.Black, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = TextPrimary)
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { eng.reset() }) { Text("Reset", color = TextSecondary) }
+                    TextButton(onClick = onDismiss) { Text("Done", color = GreenAccent, fontWeight = FontWeight.Bold) }
+                }
             }
         }
-    )
+    }
 }
 
+// small helpers so the dialog above stays readable
+private fun Modifier.androidx_widthIn(maxDp: Int) = this.then(Modifier.widthIn(max = maxDp.dp))
+private fun Modifier.androidx_heightIn(max: androidx.compose.ui.unit.Dp) = this.then(Modifier.heightIn(max = max))
 @Composable
-private fun BandControl(freq: String, gain: Float, onGainChange: (Float) -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(52.dp)) {
-        Text(text = "${gain.toInt()}dB", color = Color.White, fontSize = 10.sp)
-        Slider(
-            value = gain,
-            onValueChange = onGainChange,
-            valueRange = -10f..10f,
-            colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent),
-            modifier = Modifier.height(100.dp)
-        )
-        Text(text = freq, color = TextSecondary, fontSize = 10.sp)
+private fun Modifier.androidx_scroll() = this.then(Modifier.verticalScroll(rememberScrollState()))
+
+/** One vertical equalizer band: dB value on top, slider, frequency label below. */
+@Composable
+private fun BandControl(label: String, levelMb: Int, minMb: Int, maxMb: Int, onChange: (Int) -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(46.dp)) {
+        Text("${(levelMb / 100f).let { if (it > 0) "+%.0f".format(it) else "%.0f".format(it) }}dB", color = Color.White, fontSize = 10.sp)
+        Box(modifier = Modifier.height(120.dp).width(40.dp), contentAlignment = Alignment.Center) {
+            Slider(
+                value = levelMb.toFloat().coerceIn(minMb.toFloat(), maxMb.toFloat()),
+                onValueChange = { onChange(it.toInt()) },
+                valueRange = minMb.toFloat()..maxMb.toFloat(),
+                colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent),
+                modifier = Modifier
+                    .graphicsLayer {
+                        rotationZ = 270f
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                    }
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(
+                            androidx.compose.ui.unit.Constraints(
+                                minWidth = constraints.minHeight,
+                                maxWidth = constraints.maxHeight,
+                                minHeight = constraints.minWidth,
+                                maxHeight = constraints.maxWidth
+                            )
+                        )
+                        layout(placeable.height, placeable.width) {
+                            placeable.place(-placeable.width, 0)
+                        }
+                    }
+            )
+        }
+        Text(label, color = TextSecondary, fontSize = 10.sp)
     }
 }
 
@@ -601,8 +604,8 @@ fun FeedbackDialog(
             Button(
                 onClick = {
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
-                        data = Uri.parse("mailto:")
-                        putExtra(Intent.EXTRA_EMAIL, arrayOf("feedback@evaplayer.app"))
+                        data = Uri.parse("mailto:mahabulbhai201@gmail.com")
+                        putExtra(Intent.EXTRA_EMAIL, arrayOf("mahabulbhai201@gmail.com"))
                         putExtra(Intent.EXTRA_SUBJECT, "EvaPlayer User Feedback")
                         putExtra(Intent.EXTRA_TEXT, feedbackText)
                     }
