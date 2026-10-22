@@ -22,6 +22,8 @@ class PlaybackRepository(private val evaDao: EvaDao) {
         video: VideoItem,
         positionMs: Long
     ) {
+        // Temporary link of a video that is still downloading: it only works while the app is open
+        if (video.uriString.startsWith("evadl://")) return
         val record = PlaybackRecord(
             uriString = video.uriString,
             path = video.path,
