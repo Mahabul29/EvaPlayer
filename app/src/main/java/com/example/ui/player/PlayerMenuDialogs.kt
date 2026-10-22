@@ -87,72 +87,60 @@ fun SpeedSelectionDialog(
     var sliderSpeed by remember { mutableFloatStateOf(currentSpeed) }
     val speedChips = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 4.0f)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = DarkSurface,
-        title = {
-            Text("Playback Speed", color = TextPrimary, fontWeight = FontWeight.Bold)
-        },
-        text = {
-            Column {
-                Text(
-                    text = String.format("%.2fx", sliderSpeed),
-                    color = GreenAccent,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                )
-
-                Slider(
-                    value = sliderSpeed,
-                    onValueChange = { sliderSpeed = it },
-                    valueRange = 0.25f..4.0f,
-                    colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent),
-                    modifier = Modifier.padding(vertical = 8.dp)
-                )
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
+    // Same compact centred popup as Subtitles / Audio language
+    PlayerCenterDialog(title = "Playback Speed", onDismiss = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+            Text(
+                text = String.format("%.2fx", sliderSpeed),
+                color = GreenAccent,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.CenterHorizontally)
+            )
+            Slider(
+                value = sliderSpeed,
+                onValueChange = { sliderSpeed = it },
+                valueRange = 0.25f..4.0f,
+                colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
+            )
+            speedChips.chunked(3).forEach { rowChips ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
                 ) {
-                    items(speedChips) { sp ->
+                    rowChips.forEach { sp ->
                         val isSel = (sliderSpeed == sp)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
                                 .background(if (isSel) GreenAccent else DarkSurfaceContainer)
                                 .clickable { sliderSpeed = sp }
-                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                                .padding(vertical = 5.dp)
                         ) {
                             Text(
                                 text = "${sp}x",
                                 color = if (isSel) Color.Black else TextPrimary,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
                             )
                         }
                     }
                 }
             }
-        },
-        confirmButton = {
             Button(
                 onClick = {
                     onSpeedSelected(sliderSpeed)
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = GreenAccent)
+                colors = ButtonDefaults.buttonColors(containerColor = GreenAccent),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
             ) {
-                Text("Apply", color = Color.Black, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextPrimary)
+                Text("Apply", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
         }
-    )
+    }
 }
 
 @Composable
