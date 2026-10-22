@@ -182,9 +182,9 @@ fun SettingsScreen(
                 Text(
                     text = "Settings",
                     color = TextPrimary,
-                    fontSize = 40.sp,
+                    fontSize = 30.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 20.dp)
+                    modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
                 )
             }
             item(key = "search") {
@@ -206,7 +206,7 @@ fun SettingsScreen(
                     Text(
                         text = "No settings found",
                         color = TextSecondary,
-                        fontSize = 15.sp,
+                        fontSize = 13.sp,
                         modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -366,23 +366,23 @@ private fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) 
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(60.dp)
+            .height(48.dp)
             .clip(shape)
             .background(DarkSurface)
             .border(1.dp, DividerDark.copy(alpha = 0.6f), shape)
             .padding(horizontal = 18.dp)
     ) {
-        Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(26.dp))
-        Spacer(modifier = Modifier.width(16.dp))
+        Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text("Search settings…", color = TextSecondary, fontSize = 17.sp)
+                Text("Search settings…", color = TextSecondary, fontSize = 14.sp)
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = TextStyle(color = TextPrimary, fontSize = 17.sp),
+                textStyle = TextStyle(color = TextPrimary, fontSize = 14.sp),
                 cursorBrush = SolidColor(GreenAccent),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -405,17 +405,17 @@ private fun SectionHeader(title: String) {
     Text(
         text = title.uppercase(),
         color = TextSecondary,
-        fontSize = 15.sp,
+        fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp,
-        modifier = Modifier.padding(top = 26.dp, bottom = 12.dp, start = 4.dp)
+        letterSpacing = 1.2.sp,
+        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp)
     )
 }
 
 /** One rounded card holding several rows separated by inset dividers. */
 @Composable
 private fun SettingsGroup(rows: List<SettingEntry>) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(22.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -429,7 +429,7 @@ private fun SettingsGroup(rows: List<SettingEntry>) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 84.dp)
+                        .padding(start = 68.dp)
                         .height(1.dp)
                         .background(DividerDark.copy(alpha = 0.6f))
                 )
@@ -448,35 +448,35 @@ private fun SettingRow(entry: SettingEntry) {
             .clickable {
                 if (isToggle) entry.onToggle?.invoke(!(entry.checked ?: false)) else entry.onClick()
             }
-            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(DarkSurfaceContainer)
         ) {
             Icon(
                 imageVector = entry.icon,
                 contentDescription = null,
                 tint = TextPrimary,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(14.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = entry.title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(text = entry.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Text(
                 text = entry.subtitle,
                 color = TextSecondary,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(top = 1.dp)
             )
         }
 
@@ -498,7 +498,7 @@ private fun SettingRow(entry: SettingEntry) {
                 Text(
                     text = entry.value,
                     color = GreenAccent,
-                    fontSize = 14.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -506,7 +506,7 @@ private fun SettingRow(entry: SettingEntry) {
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
                 tint = TextSecondary,
-                modifier = Modifier.size(22.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
     }
