@@ -445,4 +445,57 @@ class MediaRepository(private val context: Context) {
         scanPaths(touched)
         Pair(moved, failed)
     }
+
+    /**
+     * Copies the videos into a folder the user picked (e.g. on the SD card). Returns the videos that
+     * were copied completely (the caller then removes the originals) and how many failed.
+     */
+    suspend fun copyVideosToTree(videos: List<VideoItem>, tree: android.net.Uri): Pair<List<VideoItem>, Int> =
+        withContext(Dispatchers.IO) {
+            val copied = mutableListOf<VideoItem>()
+            var failed = 0
+            for (v in videos) {
+                var doc: android.net.Uri? = null
+                try {
+                    val name = File(v.path).name.ifBlank { v.title }
+                    val input = if (v.uriString.startsWith("content://")) {
+                        context.contentResolver.openInputStream(android.net.Uri.parse(v.uriString))
+                    } else {
+                        File(v.path).inputStream()
+                    }
+                    if (input == null) { failed++; continue }
+                    doc = com.example.data.SdCardStorage.createFile(
+                        context, tree, name, com.example.data.SdCardStorage.mimeFor(name)
+                    )
+                    val out = doc?.let { context.contentResolver.openOutputStream(it, "w") }
+                    if (doc == null || out == null) { input.close(); failed++; continue }
+                    var written = 0L
+                    input.use { i -> out.use { o ->
+                        val buf = ByteArray(256 * 1024)
+                        while (true) {
+                            val n = i.read(buf)
+                            if (n < 0) break
+                            o.write(buf, 0, n)
+                            written += n
+                        }
+                        o.flush()
+                    } }
+                    // Only count it as moved when every byte arrived
+                    val expected = if (v.sizeBytes > 0) v.sizeBytes else File(v.path).length()
+                    if (expected > 0 && written != expected) {
+                        com.example.data.SdCardStorage.deleteDocument(context, doc)
+                        failed++
+                    } else {
+                        copied.add(v)
+                    }
+                } catch (e: Exception) {
+                    doc?.let { com.example.data.SdCardStorage.deleteDocument(context, it) }
+                    failed++
+                }
+            }
+            com.example.data.SdCardStorage.treePath(tree)?.let { dir ->
+                scanPaths(copied.map { "$dir/${File(it.path).name}" })
+            }
+            Pair(copied, failed)
+        }
 }
