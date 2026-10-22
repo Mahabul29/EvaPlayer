@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -79,7 +80,8 @@ fun VideoActionBottomSheet(
     onRenameClick: (VideoItem) -> Unit,
     onShareClick: (VideoItem) -> Unit,
     onDeleteClick: (VideoItem) -> Unit,
-    onHideClick: (VideoItem) -> Unit
+    onHideClick: (VideoItem) -> Unit,
+    onMoveClick: (VideoItem) -> Unit = {}
 ) {
     if (video == null) return
 
@@ -176,6 +178,16 @@ fun VideoActionBottomSheet(
                     onRenameClick(video)
                 }
             )
+
+            if (!video.isStream) {
+                ActionSheetItem(
+                    icon = Icons.AutoMirrored.Filled.DriveFileMove,
+                    title = "Move",
+                    onClick = {
+                        onMoveClick(video)
+                    }
+                )
+            }
 
             ActionSheetItem(
                 icon = Icons.Default.Share,
