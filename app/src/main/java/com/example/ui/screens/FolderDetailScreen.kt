@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,9 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.SdCard
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -71,8 +76,24 @@ fun FolderDetailScreen(
     val sortMode by viewModel.sortMode.collectAsState()
     val isGrid by viewModel.isVideoGrid.collectAsState()
     val isSelecting = selectedUris.isNotEmpty()
+    // Storage filter: null = everything, else phone memory or SD card only
+    var storage by remember(folderPath) { mutableStateOf<StorageFilter?>(null) }
     val folderVideos = displayedVideos.filter {
-        it.folderPath == folderPath || it.folderName == folderName
+        (it.folderPath == folderPath || it.folderName == folderName) &&
+            when (storage) {
+                StorageFilter.PHONE -> !isOnSdCard(it.path.ifEmpty { it.folderPath })
+                StorageFilter.SD -> isOnSdCard(it.path.ifEmpty { it.folderPath })
+                null -> true
+            }
+    }
+    val allDownloads by com.example.data.UrlDownloads.items.collectAsState()
+    val downloadsHere = allDownloads.filter {
+        it.isActive && java.io.File(it.path).parent?.trimEnd('/') == folderPath.trimEnd('/') &&
+            when (storage) {
+                StorageFilter.PHONE -> !it.onSd
+                StorageFilter.SD -> it.onSd
+                null -> true
+            }
     }
 
     var showMenu by remember { mutableStateOf(false) }
@@ -143,7 +164,7 @@ fun FolderDetailScreen(
                 }
             }
 
-            // Sub-row: view toggle + sort
+            // Sub-row: storage location (phone memory / SD card) + view toggle + sort
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -151,6 +172,24 @@ fun FolderDetailScreen(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Row(
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    StorageChip(
+                        label = "Phone memory",
+                        icon = Icons.Default.PhoneAndroid,
+                        selected = storage == StorageFilter.PHONE,
+                        onClick = { storage = if (storage == StorageFilter.PHONE) null else StorageFilter.PHONE }
+                    )
+                    StorageChip(
+                        label = "SD card",
+                        icon = Icons.Default.SdCard,
+                        selected = storage == StorageFilter.SD,
+                        onClick = { storage = if (storage == StorageFilter.SD) null else StorageFilter.SD }
+                    )
+                }
                 IconButton(onClick = { viewModel.toggleVideoGrid() }) {
                     Icon(
                         imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
@@ -170,6 +209,28 @@ fun FolderDetailScreen(
             }
         }
 
+        if (downloadsHere.isNotEmpty() && !isSelecting) {
+            DownloadingHere(
+                downloads = downloadsHere,
+                onPlay = { d ->
+                    val uri = com.example.data.UrlDownloads.playbackUri(d).toString()
+                    val video = com.example.data.model.VideoItem(
+                        id = "dl_${d.id}",
+                        title = d.name,
+                        path = uri,
+                        uriString = uri,
+                        durationMs = 0L,
+                        sizeBytes = d.totalBytes.coerceAtLeast(0L),
+                        dateModified = System.currentTimeMillis() / 1000,
+                        folderName = folderName,
+                        folderPath = folderPath,
+                        format = d.name.substringAfterLast('.', "mp4").uppercase()
+                    )
+                    viewModel.navigateTo(ScreenRoute.Player(video = video))
+                }
+            )
+        }
+
         if (folderVideos.isEmpty()) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -177,7 +238,15 @@ fun FolderDetailScreen(
                     .fillMaxSize()
                     .padding(bottom = 80.dp)
             ) {
-                Text("No videos in this folder", color = TextSecondary, fontSize = 15.sp)
+                Text(
+                    when (storage) {
+                        StorageFilter.PHONE -> "No videos in phone memory"
+                        StorageFilter.SD -> "No videos on the SD card"
+                        null -> "No videos in this folder"
+                    },
+                    color = TextSecondary,
+                    fontSize = 15.sp
+                )
             }
         } else {
             val bottomPad = if (isSelecting) 16.dp else 80.dp
@@ -272,5 +341,91 @@ fun FolderDetailScreen(
             onApply = { viewModel.setSortMode(it) },
             onDismiss = { showSort = false }
         )
+    }
+}
+
+private enum class StorageFilter { PHONE, SD }
+
+/** Anything under /storage/<volume> that is not the phone's own storage is treated as the SD card. */
+private fun isOnSdCard(path: String): Boolean =
+    path.startsWith("/storage/") && !path.startsWith("/storage/emulated") && !path.startsWith("/storage/self")
+
+@Composable
+private fun StorageChip(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+        color = if (selected) com.example.ui.theme.GreenAccent else DarkSurface,
+        modifier = Modifier
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = if (selected) androidx.compose.ui.graphics.Color.Black else TextSecondary,
+                modifier = Modifier.size(16.dp)
+            )
+            androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 5.dp))
+            Text(
+                label,
+                color = if (selected) androidx.compose.ui.graphics.Color.Black else TextPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/** Videos that are still downloading into this folder. They can already be played. */
+@Composable
+private fun DownloadingHere(
+    downloads: List<com.example.data.UrlDownloads.Item>,
+    onPlay: (com.example.data.UrlDownloads.Item) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        downloads.forEach { d ->
+            Surface(
+                color = DarkSurface,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(d.name, color = TextPrimary, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { d.progress },
+                            color = com.example.ui.theme.GreenAccent,
+                            trackColor = DarkSurfaceElevated,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                        )
+                        Text(
+                            "Downloading ${(d.progress * 100).toInt()}%" + if (d.canPlayNow) "  •  tap play to watch now" else "",
+                            color = TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                    IconButton(onClick = { onPlay(d) }, enabled = d.canPlayNow) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Play while downloading",
+                            tint = if (d.canPlayNow) com.example.ui.theme.GreenAccent else TextSecondary
+                        )
+                    }
+                }
+            }
+        }
     }
 }
