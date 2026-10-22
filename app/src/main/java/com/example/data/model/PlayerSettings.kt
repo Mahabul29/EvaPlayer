@@ -20,6 +20,10 @@ data class PlayerSettings(
     val pipEnabled: Boolean = true,
     val showBatteryAndTime: Boolean = true,
     val showLogoWatermark: Boolean = true,
+    // Optional quick buttons in the player top bar (off by default)
+    val showTimerButton: Boolean = false,
+    val showAbRepeatButton: Boolean = false,
+    val showScreenshotButton: Boolean = false,
 
     // Subtitles
     val defaultSubtitleLanguage: String = "Auto",
