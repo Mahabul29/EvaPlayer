@@ -303,7 +303,7 @@ private fun ModeTile(
         verticalArrangement = Arrangement.Center,
         modifier = modifier
             .height(170.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(DarkSurface)
             .clickable(onClick = onClick)
             .padding(16.dp)
@@ -311,9 +311,9 @@ private fun ModeTile(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(60.dp)
-                .clip(CircleShape)
-                .background(color.copy(alpha = 0.18f))
+                .size(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(DarkSurfaceContainer)
         ) {
             Icon(icon, contentDescription = title, tint = color, modifier = Modifier.size(32.dp))
         }
@@ -526,8 +526,8 @@ private fun ShareItemRow(item: ShareItem, selected: Boolean, onToggle: () -> Uni
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) GreenAccent.copy(alpha = 0.14f) else Color.Transparent)
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) GreenAccent.copy(alpha = 0.14f) else DarkSurface)
             .clickable(onClick = onToggle)
             .padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -790,9 +790,9 @@ private fun RemoteFileCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(22.dp))
             .background(DarkSurface)
-            .padding(14.dp)
+            .padding(16.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
