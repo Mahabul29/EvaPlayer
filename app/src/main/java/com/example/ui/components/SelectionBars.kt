@@ -169,6 +169,10 @@ fun VideoSelectionTopBar(
                         onClick = { menuOpen = false; viewModel.selectAll(videos) }
                     )
                     DropdownMenuItem(
+                        text = { Text("Move", color = TextPrimary) },
+                        onClick = { menuOpen = false; viewModel.requestMoveVideos(selected.filter { !it.isStream }) }
+                    )
+                    DropdownMenuItem(
                         text = { Text("Share", color = TextPrimary) },
                         onClick = { menuOpen = false; shareVideos(context, selected) }
                     )
