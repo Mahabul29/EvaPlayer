@@ -42,7 +42,12 @@ class EvaPlayerApplication : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
             .components { add(VideoFrameDecoder.Factory()) }
-            .crossfade(true)
+            .memoryCache {
+                coil.memory.MemoryCache.Builder(this)
+                    .maxSizePercent(0.25) // keep many thumbnails in RAM so scrolling back is instant
+                    .build()
+            }
+            .crossfade(150)
             .build()
 
     private fun createNotificationChannels() {
