@@ -483,10 +483,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
-        if (query.isNotBlank()) {
-            folders = folders.filter { it.name.contains(query, ignoreCase = true) }
-        }
-
+        // (No extra name filter: the videos are already filtered by the search, so a folder shows up when
+        //  its name OR any video inside it matches.)
         val byName: Comparator<FolderItem> = compareBy<FolderItem> { it.name.lowercase() }
         val order: Comparator<FolderItem> = when (sort) {
             SortMode.NAME_DESC -> byName.reversed()
