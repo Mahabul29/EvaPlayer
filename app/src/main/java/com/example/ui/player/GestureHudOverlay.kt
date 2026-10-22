@@ -47,27 +47,35 @@ fun GestureHudOverlay(
     doubleTapFeedback: String?,
     isLocked: Boolean,
     onUnlockClick: () -> Unit,
+    showUnlock: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-        // Unlock button when locked
+        // Unlock button when locked. It fades out by itself; tapping the screen brings it back here.
         if (isLocked) {
-            Box(
-                contentAlignment = Alignment.Center,
+            AnimatedVisibility(
+                visible = showUnlock,
+                enter = fadeIn(),
+                exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .padding(start = 24.dp)
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.75f))
-                    .clickable { onUnlockClick() }
             ) {
-                Icon(
-                    imageVector = Icons.Default.LockOpen,
-                    contentDescription = "Unlock Controls",
-                    tint = GreenAccent,
-                    modifier = Modifier.size(26.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.75f))
+                        .clickable { onUnlockClick() }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LockOpen,
+                        contentDescription = "Unlock Controls",
+                        tint = GreenAccent,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
             return@Box
         }
