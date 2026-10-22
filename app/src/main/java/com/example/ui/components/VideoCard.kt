@@ -326,8 +326,9 @@ fun VideoThumbnail(video: VideoItem, modifier: Modifier = Modifier) {
                 .data(data)
                 .decoderFactory(VideoFrameDecoder.Factory())
                 .videoFrameMillis(1000)
+                .size(360, 220) // decode a small frame, not full 1080p: much smoother scrolling
                 .memoryCacheKey("thumb:${video.uriString.ifEmpty { video.path }}")
-                .crossfade(true)
+                .crossfade(150)
                 .build(),
             contentDescription = video.title,
             contentScale = ContentScale.Crop,
