@@ -29,6 +29,9 @@ class SettingsRepository(private val context: Context) {
         val PIP_ENABLED = booleanPreferencesKey("pip_enabled")
         val SHOW_BATTERY_AND_TIME = booleanPreferencesKey("show_battery_and_time")
         val SHOW_LOGO_WATERMARK = booleanPreferencesKey("show_logo_watermark")
+        val SHOW_TIMER_BUTTON = booleanPreferencesKey("show_timer_button")
+        val SHOW_AB_REPEAT_BUTTON = booleanPreferencesKey("show_ab_repeat_button")
+        val SHOW_SCREENSHOT_BUTTON = booleanPreferencesKey("show_screenshot_button")
         val DEFAULT_SUB_LANG = stringPreferencesKey("default_sub_lang")
         val SUB_TEXT_SIZE_SP = intPreferencesKey("sub_text_size_sp")
         val SUB_TEXT_COLOR_HEX = stringPreferencesKey("sub_text_color_hex")
@@ -60,6 +63,9 @@ class SettingsRepository(private val context: Context) {
             pipEnabled = preferences[PreferencesKeys.PIP_ENABLED] ?: true,
             showBatteryAndTime = preferences[PreferencesKeys.SHOW_BATTERY_AND_TIME] ?: true,
             showLogoWatermark = preferences[PreferencesKeys.SHOW_LOGO_WATERMARK] ?: true,
+            showTimerButton = preferences[PreferencesKeys.SHOW_TIMER_BUTTON] ?: false,
+            showAbRepeatButton = preferences[PreferencesKeys.SHOW_AB_REPEAT_BUTTON] ?: false,
+            showScreenshotButton = preferences[PreferencesKeys.SHOW_SCREENSHOT_BUTTON] ?: false,
             defaultSubtitleLanguage = preferences[PreferencesKeys.DEFAULT_SUB_LANG] ?: "Auto",
             subTextSizeSp = preferences[PreferencesKeys.SUB_TEXT_SIZE_SP] ?: 18,
             subTextColorHex = preferences[PreferencesKeys.SUB_TEXT_COLOR_HEX] ?: "#FFFFFF",
@@ -130,6 +136,18 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateShowLogoWatermark(show: Boolean) {
         context.dataStore.edit { it[PreferencesKeys.SHOW_LOGO_WATERMARK] = show }
+    }
+
+    suspend fun updateShowTimerButton(show: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.SHOW_TIMER_BUTTON] = show }
+    }
+
+    suspend fun updateShowAbRepeatButton(show: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.SHOW_AB_REPEAT_BUTTON] = show }
+    }
+
+    suspend fun updateShowScreenshotButton(show: Boolean) {
+        context.dataStore.edit { it[PreferencesKeys.SHOW_SCREENSHOT_BUTTON] = show }
     }
 
     suspend fun updateSubtitleSettings(
