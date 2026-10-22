@@ -2,6 +2,14 @@ package com.example.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import com.example.ui.theme.DividerDark
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,20 +94,102 @@ fun SettingsScreen(
 
     var showDialogType by remember { mutableStateOf<String?>(null) }
 
+    var query by remember { mutableStateOf("") }
+
+    val secAppearance = stringResource(R.string.section_appearance)
+    val secAudio = stringResource(R.string.section_audio)
+    val secScreen = stringResource(R.string.section_screen)
+    val secMore = "More"
+    val secAbout = "About"
+
+    val entries = listOf(
+        // === APPEARANCE ===
+        SettingEntry(secAppearance, Icons.Default.Palette, stringResource(R.string.theme), stringResource(R.string.theme_sub),
+            value = settings.theme, onClick = { showDialogType = "THEME" }),
+        SettingEntry(secAppearance, Icons.Default.ColorLens, stringResource(R.string.accent_color), stringResource(R.string.accent_color_sub),
+            value = settings.accentColor, onClick = { showDialogType = "ACCENT" }),
+        SettingEntry(secAppearance, Icons.Default.Language, stringResource(R.string.display_language), stringResource(R.string.display_language_sub),
+            value = settings.displayLanguage, onClick = { showDialogType = "LANGUAGE" }),
+
+        // === AUDIO ===
+        SettingEntry(secAudio, Icons.Default.VolumeUp, stringResource(R.string.audio_boost), stringResource(R.string.audio_boost_sub),
+            value = "${settings.audioBoostPercent}%", onClick = { showDialogType = "AUDIO_BOOST" }),
+        SettingEntry(secAudio, Icons.Default.Timer, stringResource(R.string.audio_delay), stringResource(R.string.audio_delay_sub),
+            value = "${settings.audioDelayMs} ms", onClick = { showDialogType = "AUDIO_DELAY" }),
+        SettingEntry(secAudio, Icons.Default.Headphones, "Background Playback", "Continue playing audio when screen is off or in background",
+            checked = settings.backgroundPlayback,
+            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updateBackgroundPlayback(it) } }),
+        SettingEntry(secAudio, Icons.Default.Headphones, "Pause When Disconnected", "Pause playback when headphones or Bluetooth disconnect",
+            checked = settings.pauseOnHeadphoneDisconnect,
+            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updatePauseOnHeadphoneDisconnect(it) } }),
+        SettingEntry(secAudio, Icons.Default.Timer, "Skip Duration", "Double-tap seek interval",
+            value = "${settings.skipDurationSeconds}s", onClick = { showDialogType = "SKIP_DURATION" }),
+
+        // === SCREEN ===
+        SettingEntry(secScreen, Icons.Default.ScreenRotation, "Orientation", "Playback screen orientation",
+            value = settings.orientation, onClick = { showDialogType = "ORIENTATION" }),
+        SettingEntry(secScreen, Icons.Default.ScreenRotation, "Keep Screen On", "Prevent screen from sleeping during playback",
+            checked = settings.keepScreenOn,
+            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updateKeepScreenOn(it) } }),
+        SettingEntry(secScreen, Icons.Default.PictureInPicture, "Picture-in-Picture", "Floating player when exiting to home",
+            checked = settings.pipEnabled,
+            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updatePipEnabled(it) } }),
+        SettingEntry(secScreen, Icons.Default.Info, "Show Battery & Time", "Display status in player overlay",
+            checked = settings.showBatteryAndTime,
+            onToggle = { coroutineScope.launch { viewModel.settingsRepo.updateShowBatteryAndTime(it) } }),
+
+        // === MORE ===
+        SettingEntry(secMore, Icons.Default.Subtitles, "Subtitles", "Text size, color, background & position",
+            value = "Custom", onClick = { viewModel.navigateTo(ScreenRoute.SubtitleSettings) }),
+        SettingEntry(secMore, Icons.Default.Security, "Privacy & Storage", "App lock PIN, history & hidden items",
+            value = if (settings.appLockEnabled) "Locked" else "Unlocked",
+            onClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) }),
+
+        // === ABOUT ===
+        SettingEntry(secAbout, Icons.Default.Info, "EvaPlayer Version", "Native Media3 Android Engine",
+            value = "v1.0.0", onClick = { viewModel.showToast("EvaPlayer v1.0.0 - Up to date") }),
+        SettingEntry(secAbout, Icons.Default.Star, "Rate App", "Support EvaPlayer development",
+            value = "5.0 ★", onClick = { viewModel.showToast("Thank you for your rating!") }),
+        SettingEntry(secAbout, Icons.Default.Share, "Share App", "Tell your friends about EvaPlayer",
+            onClick = {
+                val sendIntent = Intent().apply {
+                    action = Intent.ACTION_SEND
+                    putExtra(Intent.EXTRA_TEXT, "Check out EvaPlayer - The ultimate native Android media player!")
+                    type = "text/plain"
+                }
+                context.startActivity(Intent.createChooser(sendIntent, "Share EvaPlayer"))
+            })
+    )
+
+    val q = query.trim()
+    val grouped = (if (q.isEmpty()) entries else entries.filter {
+        it.title.contains(q, ignoreCase = true) ||
+            it.subtitle.contains(q, ignoreCase = true) ||
+            it.section.contains(q, ignoreCase = true)
+    }).groupBy { it.section }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(DarkBackground)
+            .statusBarsPadding()
     ) {
-        EvaTopBar(
-            title = "Settings",
-            showSearchAndSort = false
-        )
-
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 8.dp, start = 16.dp, end = 16.dp, bottom = 80.dp)
+            contentPadding = PaddingValues(top = 28.dp, start = 16.dp, end = 16.dp, bottom = 24.dp)
         ) {
+            item(key = "title") {
+                Text(
+                    text = "Settings",
+                    color = TextPrimary,
+                    fontSize = 40.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 20.dp)
+                )
+            }
+            item(key = "search") {
+                SettingsSearchField(query = query, onQueryChange = { query = it })
+            }
             item(key = "ad_rect") {
                 com.example.ads.AdMobBanner(
                     unitId = com.example.ads.AdMobUnits.BANNER_2,
@@ -107,178 +197,20 @@ fun SettingsScreen(
                     modifier = Modifier.padding(vertical = 8.dp)
                 )
             }
-            // === APPEARANCE ===
-            item { SectionHeader(stringResource(R.string.section_appearance)) }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Palette,
-                    title = stringResource(R.string.theme),
-                    subtitle = stringResource(R.string.theme_sub),
-                    value = settings.theme,
-                    onClick = { showDialogType = "THEME" }
-                )
+            grouped.forEach { (section, rows) ->
+                item(key = "h_$section") { SectionHeader(section) }
+                item(key = "g_$section") { SettingsGroup(rows) }
             }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.ColorLens,
-                    title = stringResource(R.string.accent_color),
-                    subtitle = stringResource(R.string.accent_color_sub),
-                    value = settings.accentColor,
-                    onClick = { showDialogType = "ACCENT" }
-                )
-            }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Language,
-                    title = stringResource(R.string.display_language),
-                    subtitle = stringResource(R.string.display_language_sub),
-                    value = settings.displayLanguage,
-                    onClick = { showDialogType = "LANGUAGE" }
-                )
-            }
-
-            // === AUDIO ===
-            item { SectionHeader(stringResource(R.string.section_audio)) }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.VolumeUp,
-                    title = stringResource(R.string.audio_boost),
-                    subtitle = stringResource(R.string.audio_boost_sub),
-                    value = "${settings.audioBoostPercent}%",
-                    onClick = { showDialogType = "AUDIO_BOOST" }
-                )
-            }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Timer,
-                    title = stringResource(R.string.audio_delay),
-                    subtitle = stringResource(R.string.audio_delay_sub),
-                    value = "${settings.audioDelayMs} ms",
-                    onClick = { showDialogType = "AUDIO_DELAY" }
-                )
-            }
-            item {
-                SettingsToggleCard(
-                    icon = Icons.Default.Headphones,
-                    title = "Background Playback",
-                    subtitle = "Continue playing audio when screen is off or in background",
-                    checked = settings.backgroundPlayback,
-                    onCheckedChange = { coroutineScope.launch { viewModel.settingsRepo.updateBackgroundPlayback(it) } }
-                )
-            }
-            item {
-                SettingsToggleCard(
-                    icon = Icons.Default.Headphones,
-                    title = "Pause When Disconnected",
-                    subtitle = "Pause playback when headphones or Bluetooth disconnect",
-                    checked = settings.pauseOnHeadphoneDisconnect,
-                    onCheckedChange = { coroutineScope.launch { viewModel.settingsRepo.updatePauseOnHeadphoneDisconnect(it) } }
-                )
-            }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Timer,
-                    title = "Skip Duration",
-                    subtitle = "Double-tap seek interval",
-                    value = "${settings.skipDurationSeconds}s",
-                    onClick = { showDialogType = "SKIP_DURATION" }
-                )
-            }
-
-            // === SCREEN ===
-            item { SectionHeader(stringResource(R.string.section_screen)) }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.ScreenRotation,
-                    title = "Orientation",
-                    subtitle = "Playback screen orientation",
-                    value = settings.orientation,
-                    onClick = { showDialogType = "ORIENTATION" }
-                )
-            }
-            item {
-                SettingsToggleCard(
-                    icon = Icons.Default.ScreenRotation,
-                    title = "Keep Screen On",
-                    subtitle = "Prevent screen from sleeping during playback",
-                    checked = settings.keepScreenOn,
-                    onCheckedChange = { coroutineScope.launch { viewModel.settingsRepo.updateKeepScreenOn(it) } }
-                )
-            }
-            item {
-                SettingsToggleCard(
-                    icon = Icons.Default.PictureInPicture,
-                    title = "Picture-in-Picture",
-                    subtitle = "Floating player when exiting to home",
-                    checked = settings.pipEnabled,
-                    onCheckedChange = { coroutineScope.launch { viewModel.settingsRepo.updatePipEnabled(it) } }
-                )
-            }
-            item {
-                SettingsToggleCard(
-                    icon = Icons.Default.Info,
-                    title = "Show Battery & Time",
-                    subtitle = "Display status in player overlay",
-                    checked = settings.showBatteryAndTime,
-                    onCheckedChange = { coroutineScope.launch { viewModel.settingsRepo.updateShowBatteryAndTime(it) } }
-                )
-            }
-            // === MORE ===
-            item { SectionHeader("MORE") }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Subtitles,
-                    title = "Subtitles",
-                    subtitle = "Text size, color, background & position",
-                    value = "Custom",
-                    onClick = { viewModel.navigateTo(ScreenRoute.SubtitleSettings) }
-                )
-            }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Security,
-                    title = "Privacy & Storage",
-                    subtitle = "App lock PIN, history & hidden items",
-                    value = if (settings.appLockEnabled) "Locked" else "Unlocked",
-                    onClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) }
-                )
-            }
-
-            // === ABOUT ===
-            item { SectionHeader("ABOUT") }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Info,
-                    title = "EvaPlayer Version",
-                    subtitle = "Native Media3 Android Engine",
-                    value = "v1.0.0",
-                    onClick = { viewModel.showToast("EvaPlayer v1.0.0 - Up to date") }
-                )
-            }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Star,
-                    title = "Rate App",
-                    subtitle = "Support EvaPlayer development",
-                    value = "5.0 ★",
-                    onClick = { viewModel.showToast("Thank you for your rating!") }
-                )
-            }
-            item {
-                SettingsCard(
-                    icon = Icons.Default.Share,
-                    title = "Share App",
-                    subtitle = "Tell your friends about EvaPlayer",
-                    value = "",
-                    onClick = {
-                        val sendIntent = Intent().apply {
-                            action = Intent.ACTION_SEND
-                            putExtra(Intent.EXTRA_TEXT, "Check out EvaPlayer - The ultimate native Android media player!")
-                            type = "text/plain"
-                        }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share EvaPlayer"))
-                    }
-                )
+            if (grouped.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        text = "No settings found",
+                        color = TextSecondary,
+                        fontSize = 15.sp,
+                        modifier = Modifier.fillMaxWidth().padding(top = 32.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    )
+                }
             }
         }
     }
@@ -415,135 +347,166 @@ fun SettingsScreen(
     }
 }
 
-@Composable
-private fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        color = GreenAccent,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 1.5.sp,
-        modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp)
-    )
-}
+
+private class SettingEntry(
+    val section: String,
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+    val value: String? = null,
+    val checked: Boolean? = null,
+    val onToggle: ((Boolean) -> Unit)? = null,
+    val onClick: () -> Unit = {}
+)
 
 @Composable
-private fun SettingsCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    value: String,
-    onClick: () -> Unit
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(12.dp),
+private fun SettingsSearchField(query: String, onQueryChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
-            .padding(vertical = 4.dp)
+            .height(60.dp)
+            .clip(shape)
+            .background(DarkSurface)
+            .border(1.dp, DividerDark.copy(alpha = 0.6f), shape)
+            .padding(horizontal = 18.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(GreenAccent.copy(alpha = 0.15f))
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = GreenAccent,
-                    modifier = Modifier.size(22.dp)
-                )
+        Icon(Icons.Default.Search, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(26.dp))
+        Spacer(modifier = Modifier.width(16.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text("Search settings…", color = TextSecondary, fontSize = 17.sp)
             }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(text = subtitle, color = TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-
-            if (value.isNotEmpty()) {
-                Text(
-                    text = value,
-                    color = GreenAccent,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 4.dp)
-                )
-            }
-
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = TextPrimary, fontSize = 17.sp),
+                cursorBrush = SolidColor(GreenAccent),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        if (query.isNotEmpty()) {
             Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
+                Icons.Default.Close,
+                contentDescription = "Clear",
                 tint = TextSecondary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(22.dp)
+                    .clickable { onQueryChange("") }
             )
         }
     }
 }
 
 @Composable
-private fun SettingsToggleCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = DarkSurface),
-        shape = RoundedCornerShape(12.dp),
+private fun SectionHeader(title: String) {
+    Text(
+        text = title.uppercase(),
+        color = TextSecondary,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.5.sp,
+        modifier = Modifier.padding(top = 26.dp, bottom = 12.dp, start = 4.dp)
+    )
+}
+
+/** One rounded card holding several rows separated by inset dividers. */
+@Composable
+private fun SettingsGroup(rows: List<SettingEntry>) {
+    val shape = RoundedCornerShape(26.dp)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(vertical = 4.dp)
+            .clip(shape)
+            .background(DarkSurface)
+            .border(1.dp, DividerDark.copy(alpha = 0.5f), shape)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(GreenAccent.copy(alpha = 0.15f))
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = GreenAccent,
-                    modifier = Modifier.size(22.dp)
+        rows.forEachIndexed { index, entry ->
+            SettingRow(entry)
+            if (index < rows.lastIndex) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 84.dp)
+                        .height(1.dp)
+                        .background(DividerDark.copy(alpha = 0.6f))
                 )
             }
+        }
+    }
+}
 
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(text = subtitle, color = TextSecondary, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+@Composable
+private fun SettingRow(entry: SettingEntry) {
+    val isToggle = entry.checked != null && entry.onToggle != null
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable {
+                if (isToggle) entry.onToggle?.invoke(!(entry.checked ?: false)) else entry.onClick()
             }
+            .padding(horizontal = 18.dp, vertical = 16.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(DarkSurfaceContainer)
+        ) {
+            Icon(
+                imageVector = entry.icon,
+                contentDescription = null,
+                tint = TextPrimary,
+                modifier = Modifier.size(26.dp)
+            )
+        }
 
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = entry.title, color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            Text(
+                text = entry.subtitle,
+                color = TextSecondary,
+                fontSize = 15.sp,
+                lineHeight = 21.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+
+        if (isToggle) {
+            Spacer(modifier = Modifier.width(10.dp))
             Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
+                checked = entry.checked ?: false,
+                onCheckedChange = entry.onToggle,
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = Color.Black,
                     checkedTrackColor = GreenAccent,
                     uncheckedThumbColor = TextSecondary,
                     uncheckedTrackColor = DarkSurfaceContainer
                 )
+            )
+        } else {
+            if (!entry.value.isNullOrEmpty()) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = entry.value,
+                    color = GreenAccent,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = TextSecondary,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
