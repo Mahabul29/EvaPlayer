@@ -75,6 +75,9 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Translate
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ButtonDefaults
@@ -193,7 +196,10 @@ fun EvaVideoPlayer(
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
             .setUserAgent("Mozilla/5.0 (Linux; Android) EvaPlayer")
-        val dataSourceFactory = androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+        // evadl:// = a file that is still downloading (play while downloading)
+        val dataSourceFactory = com.example.data.RoutingDataSourceFactory(
+            androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
+        )
         ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
@@ -219,7 +225,14 @@ fun EvaVideoPlayer(
      */
     fun seekSafely(target: Long) {
         val d = exoPlayer.duration
-        val upper = if (d != C.TIME_UNSET && d > 0L) (d - 300L).coerceAtLeast(0L) else Long.MAX_VALUE
+        var upper = if (d != C.TIME_UNSET && d > 0L) (d - 300L).coerceAtLeast(0L) else Long.MAX_VALUE
+        // Still downloading: don't let the user jump past the part that is already on the phone
+        if (currentVideo.uriString.startsWith("evadl://") && upper != Long.MAX_VALUE) {
+            val dl = Uri.parse(currentVideo.uriString).host?.toLongOrNull()?.let { com.example.data.UrlDownloads.get(it) }
+            if (dl != null && !dl.isDone && dl.totalBytes > 0) {
+                upper = minOf(upper, (d * dl.progress * 0.97f).toLong() - 2000L).coerceAtLeast(0L)
+            }
+        }
         exoPlayer.seekTo(target.coerceIn(0L, upper))
     }
     var playbackError by remember { mutableStateOf<String?>(null) }
@@ -272,6 +285,23 @@ fun EvaVideoPlayer(
     // A-B Repeat
     var repeatPointA by remember { mutableStateOf<Long?>(null) }
     var repeatPointB by remember { mutableStateOf<Long?>(null) }
+    val onAbRepeatTap: () -> Unit = {
+        when {
+            repeatPointA == null -> {
+                repeatPointA = exoPlayer.currentPosition
+                Toast.makeText(context, "A set at ${formatMs(repeatPointA!!)}", Toast.LENGTH_SHORT).show()
+            }
+            repeatPointB == null -> {
+                repeatPointB = exoPlayer.currentPosition
+                Toast.makeText(context, "B set at ${formatMs(repeatPointB!!)}", Toast.LENGTH_SHORT).show()
+            }
+            else -> {
+                repeatPointA = null
+                repeatPointB = null
+                Toast.makeText(context, "AB Repeat Cleared", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     // Gestures HUD
     var hudBrightness by remember { mutableStateOf<Int?>(null) }
@@ -368,6 +398,8 @@ fun EvaVideoPlayer(
         exoPlayer.prepare()
 
         if (currentVideo.lastPositionMs > 3000L) {
+            // Continue where the video was left; the "Start from beginning" button lets the user restart
+            exoPlayer.seekTo(currentVideo.lastPositionMs)
             showResumePrompt = true
         } else {
             exoPlayer.seekTo(0L)
@@ -720,10 +752,9 @@ fun EvaVideoPlayer(
                 .padding(top = 64.dp, start = 20.dp, end = 20.dp)
                 .widthIn(max = 340.dp)
         ) {
-            ResumePromptBar(
-                positionMs = currentVideo.lastPositionMs,
-                onResume = {
-                    exoPlayer.seekTo(currentVideo.lastPositionMs)
+            StartFromBeginningBar(
+                onStartOver = {
+                    exoPlayer.seekTo(0L)
                     showResumePrompt = false
                 }
             )
@@ -889,6 +920,27 @@ fun EvaVideoPlayer(
                         }
                         IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.Folder, contentDescription = "Queue", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                        // 3 quick features (same as in the 3-dot menu): Sleep timer, A-B repeat, Screenshot
+                        IconButton(onClick = { showSleepTimerDialog = true }, modifier = Modifier.size(40.dp)) {
+                            Icon(imageVector = Icons.Default.Timer, contentDescription = "Sleep timer", tint = Color.White, modifier = Modifier.size(20.dp))
+                        }
+                        IconButton(onClick = { onAbRepeatTap() }, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Repeat,
+                                contentDescription = "A-B repeat",
+                                tint = if (repeatPointA != null || repeatPointB != null) Color(0xFF2196F3) else Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                takePlayerScreenshot(context, currentVideo)
+                                Toast.makeText(context, "Screenshot saved to Pictures/EvaPlayer", Toast.LENGTH_SHORT).show()
+                            },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(imageVector = Icons.Default.PhotoCamera, contentDescription = "Screenshot", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                         IconButton(onClick = { showVideoControlSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -1441,40 +1493,26 @@ private fun CircularSkipButton(
 }
 
 @Composable
-private fun ResumePromptBar(
-    positionMs: Long,
-    onResume: () -> Unit,
+private fun StartFromBeginningBar(
+    onStartOver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF0E1630)),
-        shape = RoundedCornerShape(12.dp),
-        modifier = modifier.fillMaxWidth()
+        shape = RoundedCornerShape(50),
+        modifier = modifier
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Button(
+            onClick = onStartOver,
+            colors = ButtonDefaults.buttonColors(containerColor = GreenAccent),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp)
         ) {
             Text(
-                text = "${stringResource(R.string.resume_from)} ${formatMs(positionMs)}?",
-                color = TextPrimary,
+                stringResource(R.string.start_from_beginning),
+                color = MaterialTheme.colorScheme.onPrimary,
                 fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                modifier = Modifier.weight(1f)
+                fontWeight = FontWeight.Bold
             )
-
-            // Resume: the primary action on the right
-            Button(
-                onClick = onResume,
-                colors = ButtonDefaults.buttonColors(containerColor = GreenAccent),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                Text(stringResource(R.string.resume), color = MaterialTheme.colorScheme.onPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
         }
     }
 }
