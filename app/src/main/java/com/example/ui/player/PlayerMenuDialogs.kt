@@ -193,51 +193,97 @@ fun AspectRatioSelectionDialog(
 
 @Composable
 fun SleepTimerDialog(
-    onTimerSetMinutes: (Int) -> Unit,
+    activeEndAtMs: Long,
+    activeAtEndOfVideo: Boolean,
+    onSetMinutes: (Int) -> Unit,
+    onEndOfVideo: () -> Unit,
+    onCancel: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val options = listOf(
-        Pair("Turn Off", 0),
-        Pair("15 minutes", 15),
-        Pair("30 minutes", 30),
-        Pair("45 minutes", 45),
-        Pair("60 minutes", 60),
-        Pair("End of video", -1)
-    )
+    // Live countdown while the dialog is open
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(activeEndAtMs) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    val remainingSec = if (activeEndAtMs > 0L) ((activeEndAtMs - now) / 1000).coerceAtLeast(0) else 0L
+    val isActive = (activeEndAtMs > 0L && remainingSec > 0L) || activeAtEndOfVideo
+    var customMin by remember { mutableFloatStateOf(20f) }
+    val presets = listOf(5, 10, 15, 30, 45, 60, 90, 120)
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = DarkSurface,
-        title = {
-            Text("Sleep Timer", color = TextPrimary, fontWeight = FontWeight.Bold)
-        },
-        text = {
-            Column {
-                options.forEach { (label, minutes) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onTimerSetMinutes(minutes)
-                                onDismiss()
-                            }
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(imageVector = Icons.Default.Timer, contentDescription = null, tint = GreenAccent, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(text = label, color = TextPrimary, fontSize = 15.sp)
+    PlayerCenterDialog(title = "Sleep Timer", onDismiss = onDismiss) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+            if (isActive) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(GreenAccent.copy(alpha = 0.15f))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(Icons.Default.Timer, null, tint = GreenAccent, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = if (activeAtEndOfVideo) "Stops at end of video"
+                        else "Stops in %d:%02d".format(remainingSec / 60, remainingSec % 60),
+                        color = GreenAccent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        "Cancel",
+                        color = Color(0xFFFF5252), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.clickable { onCancel() }.padding(4.dp)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
+            presets.chunked(4).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                    rowItems.forEach { m ->
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(DarkSurfaceContainer)
+                                .clickable { onSetMinutes(m); onDismiss() }
+                                .padding(vertical = 8.dp)
+                        ) {
+                            Text(if (m >= 60 && m % 60 == 0) "${m / 60}h" else "${m}m", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = TextPrimary)
-            }
+
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (activeAtEndOfVideo) GreenAccent.copy(alpha = 0.25f) else DarkSurfaceContainer)
+                    .clickable { onEndOfVideo(); onDismiss() }
+                    .padding(vertical = 8.dp)
+            ) { Text("End of video", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+
+            Spacer(Modifier.height(8.dp))
+            Text("Custom: ${customMin.toInt()} min", color = TextSecondary, fontSize = 12.sp)
+            Slider(
+                value = customMin,
+                onValueChange = { customMin = it },
+                valueRange = 1f..180f,
+                colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
+            )
+            Button(
+                onClick = { onSetMinutes(customMin.toInt()); onDismiss() },
+                colors = ButtonDefaults.buttonColors(containerColor = GreenAccent),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+            ) { Text("Start timer", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
         }
-    )
+    }
 }
 
 @Composable
