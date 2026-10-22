@@ -119,6 +119,7 @@ fun VideoSheetsHost(viewModel: MainViewModel) {
             },
             hasSdCard = SdCardStorage.hasSdCard(context),
             savedSdLabel = SdCardStorage.savedTree(context)?.let { SdCardStorage.treeLabel(it) },
+            phoneRoot = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_MOVIES).absolutePath,
             onSelectFolder = { viewModel.confirmMoveVideos(vids, it) },
             onSdCard = { force -> viewModel.requestSdMove(vids, force) },
             onDismiss = { viewModel.dismissMoveVideos() }
