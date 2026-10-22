@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -80,37 +81,39 @@ fun GestureHudOverlay(
             return@Box
         }
 
-        // Center HUD for Brightness
+        // Left side: brightness bar (fills upward as you swipe up)
         AnimatedVisibility(
             visible = brightnessPercent != null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center)
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 36.dp)
         ) {
             if (brightnessPercent != null) {
-                HudProgressCard(
+                SideLevelBar(
                     icon = Icons.Default.WbSunny,
-                    label = "Brightness",
                     valueText = "$brightnessPercent%",
                     fraction = brightnessPercent / 100f
                 )
             }
         }
 
-        // Center HUD for Volume / Audio Boost
+        // Right side: volume bar (fills upward as you swipe up)
         AnimatedVisibility(
             visible = volumePercent != null,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.Center)
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = 36.dp)
         ) {
             if (volumePercent != null) {
                 val isBoosted = volumePercent > 100
-                HudProgressCard(
+                SideLevelBar(
                     icon = Icons.Default.VolumeUp,
-                    label = if (isBoosted) "Audio Boost" else "Volume",
                     valueText = "$volumePercent%",
-                    fraction = (volumePercent / 200f).coerceIn(0f, 1f),
+                    fraction = (volumePercent / 100f).coerceIn(0f, 1f),
                     indicatorColor = if (isBoosted) GreenAccent else Color.White
                 )
             }
@@ -242,6 +245,45 @@ private fun HudProgressCard(
                     .fillMaxWidth()
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
+            )
+        }
+    }
+}
+
+
+/** Slim vertical level bar (like MX Player): icon on top, percentage, bar that fills from the bottom. */
+@Composable
+private fun SideLevelBar(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    valueText: String,
+    fraction: Float,
+    indicatorColor: Color = Color.White
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color.Black.copy(alpha = 0.55f))
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = indicatorColor, modifier = Modifier.size(22.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(text = valueText, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(
+            contentAlignment = Alignment.BottomCenter,
+            modifier = Modifier
+                .width(6.dp)
+                .height(110.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(ProgressTrackDark)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(fraction.coerceIn(0f, 1f))
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(indicatorColor)
             )
         }
     }
