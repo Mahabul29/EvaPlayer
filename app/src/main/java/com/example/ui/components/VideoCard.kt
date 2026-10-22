@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -310,31 +311,103 @@ private fun SelectionIndicator(isSelected: Boolean, modifier: Modifier = Modifie
     )
 }
 
+/** In-memory thumbnail cache (about 1/10 of the app heap) so scrolling back is instant. */
+private object ThumbCache {
+    val cache = object : android.util.LruCache<String, android.graphics.Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 10).toInt().coerceAtLeast(8 * 1024 * 1024)
+    ) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
+    }
+    /** At most 3 frames are decoded at the same time, so fast scrolling never freezes the phone. */
+    val gate = kotlinx.coroutines.sync.Semaphore(3)
+}
+
+private fun frameBrightness(b: android.graphics.Bitmap): Float {
+    var sum = 0f
+    var n = 0
+    val stepX = (b.width / 12).coerceAtLeast(1)
+    val stepY = (b.height / 8).coerceAtLeast(1)
+    var y = 0
+    while (y < b.height) {
+        var x = 0
+        while (x < b.width) {
+            val c = b.getPixel(x, y)
+            sum += 0.299f * android.graphics.Color.red(c) + 0.587f * android.graphics.Color.green(c) + 0.114f * android.graphics.Color.blue(c)
+            n++
+            x += stepX
+        }
+        y += stepY
+    }
+    return if (n == 0) 0f else sum / n
+}
+
 /**
- * Real video-frame thumbnail. Uses Coil's VideoFrameDecoder explicitly so it works even if the
- * app-wide ImageLoader isn't picked up, grabs a frame ~1s in (frame 0 is often black), and only
- * shows the play-icon placeholder while loading or if no frame could be decoded.
+ * Grabs a representative frame: tries several points of the video (10%, 25%, 50%, 2%) and keeps the first one
+ * that is not (almost) black, otherwise the brightest. Many videos start with a black intro, which is why some
+ * thumbnails used to look empty.
  */
+private fun extractThumbnail(context: android.content.Context, video: VideoItem): android.graphics.Bitmap? {
+    val r = android.media.MediaMetadataRetriever()
+    try {
+        val file = java.io.File(video.path)
+        if (video.path.isNotEmpty() && file.exists()) r.setDataSource(video.path)
+        else r.setDataSource(context, android.net.Uri.parse(video.uriString.ifEmpty { video.path }))
+        val durationMs = video.durationMs.takeIf { it > 0 }
+            ?: r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        val fractions = if (durationMs > 0) listOf(0.10, 0.25, 0.50, 0.02) else listOf(0.0)
+        var best: android.graphics.Bitmap? = null
+        var bestLuma = -1f
+        for (f in fractions) {
+            val us = (durationMs * 1000L * f).toLong()
+            val raw: android.graphics.Bitmap? = try {
+                if (android.os.Build.VERSION.SDK_INT >= 27) {
+                    r.getScaledFrameAtTime(us, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 360, 220)
+                } else {
+                    r.getFrameAtTime(us, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let {
+                        android.graphics.Bitmap.createScaledBitmap(it, 360, (360f * it.height / it.width).toInt().coerceAtLeast(1), true)
+                    }
+                }
+            } catch (e: Exception) { null }
+            if (raw == null) continue
+            val luma = frameBrightness(raw)
+            if (luma >= 28f) return raw
+            if (luma > bestLuma) { bestLuma = luma; best = raw }
+        }
+        return best
+    } catch (e: Exception) {
+        return null
+    } finally {
+        try { r.release() } catch (_: Exception) { }
+    }
+}
+
+/** Real video-frame thumbnail (skips black frames). Shows the play-icon placeholder until a frame is ready. */
 @Composable
 fun VideoThumbnail(video: VideoItem, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var loaded by remember(video.uriString) { mutableStateOf(false) }
-    val data: Any = video.uriString.ifEmpty { video.path }
+    val key = "thumb:${video.uriString.ifEmpty { video.path }}"
+    val bitmap by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(ThumbCache.cache.get(key), key) {
+        if (value == null) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                ThumbCache.gate.acquire()
+                try {
+                    extractThumbnail(context, video)?.also { ThumbCache.cache.put(key, it) }
+                } finally {
+                    ThumbCache.gate.release()
+                }
+            }
+        }
+    }
+    val loaded = bitmap != null
     Box(modifier = modifier.fillMaxSize()) {
-        AsyncImage(
-            model = ImageRequest.Builder(context)
-                .data(data)
-                .decoderFactory(VideoFrameDecoder.Factory())
-                .videoFrameMillis(1000)
-                .size(360, 220) // decode a small frame, not full 1080p: much smoother scrolling
-                .memoryCacheKey("thumb:${video.uriString.ifEmpty { video.path }}")
-                .crossfade(150)
-                .build(),
-            contentDescription = video.title,
-            contentScale = ContentScale.Crop,
-            onState = { loaded = it is AsyncImagePainter.State.Success },
-            modifier = Modifier.fillMaxSize()
-        )
+        bitmap?.let { bmp ->
+            androidx.compose.foundation.Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = video.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         if (!loaded) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Icon(
