@@ -164,7 +164,7 @@ fun FolderDetailScreen(
                 }
             }
 
-            // Sub-row: storage location (phone memory / SD card) + view toggle + sort
+            // Sub-row: view toggle + sort
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -172,24 +172,7 @@ fun FolderDetailScreen(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    StorageChip(
-                        label = "Phone memory",
-                        icon = Icons.Default.PhoneAndroid,
-                        selected = storage == StorageFilter.PHONE,
-                        onClick = { storage = if (storage == StorageFilter.PHONE) null else StorageFilter.PHONE }
-                    )
-                    StorageChip(
-                        label = "SD card",
-                        icon = Icons.Default.SdCard,
-                        selected = storage == StorageFilter.SD,
-                        onClick = { storage = if (storage == StorageFilter.SD) null else StorageFilter.SD }
-                    )
-                }
+                Spacer(modifier = Modifier.weight(1f))
                 IconButton(onClick = { viewModel.toggleVideoGrid() }) {
                     Icon(
                         imageVector = if (isGrid) Icons.AutoMirrored.Filled.ViewList else Icons.Default.GridView,
