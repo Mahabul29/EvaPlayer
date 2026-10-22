@@ -42,6 +42,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.player.ScreenCastDialog
+import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceElevated
 import com.example.ui.theme.GreenAccent
@@ -80,10 +81,10 @@ fun EvaTopBar(
 
     val sheetOpen = LocalSheetOpen.current
     Surface(
-        color = DarkSurface,
+        color = DarkBackground,
         modifier = Modifier
             .fillMaxWidth()
-            .background(DarkSurface)
+            .background(DarkBackground)
             .statusBarsPadding()
             .height(56.dp)
             .alpha(if (sheetOpen) 0f else 1f)
@@ -146,15 +147,15 @@ fun EvaTopBar(
                             withStyle(SpanStyle(color = TextPrimary)) { append("Eva") }
                             withStyle(SpanStyle(color = GreenAccent)) { append("PLAYER") }
                         },
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         modifier = Modifier.weight(1f)
                     )
                 } else {
                     Text(
                         text = title,
-                        style = TextStyle(color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
