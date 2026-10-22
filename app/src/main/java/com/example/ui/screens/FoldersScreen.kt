@@ -90,14 +90,6 @@ fun FoldersScreen(
             Spacer(modifier = Modifier.height(2.dp))
         }
 
-        item(key = "ad_rect") {
-            com.example.ads.AdMobBanner(
-                unitId = com.example.ads.AdMobUnits.BANNER_1,
-                size = com.example.ads.AdMobSize.RECTANGLE,
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-        }
-
         if (isEmpty) {
             item(key = "empty") {
                 Box(
