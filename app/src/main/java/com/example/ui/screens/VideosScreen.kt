@@ -45,6 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.components.EvaTopBar
+import com.example.ui.components.GroupPos
+import com.example.ui.components.groupPos
+import androidx.compose.foundation.lazy.itemsIndexed
 import com.example.ui.components.VideoGridCard
 import com.example.ui.components.VideoListCard
 import com.example.ui.theme.DarkBackground
@@ -227,19 +230,24 @@ fun VideosScreen(
                         bottom = 80.dp
                     )
                 ) {
-                    items(
+                    itemsIndexed(
                         feed,
-                        key = { e -> when (e) {
+                        key = { _, e -> when (e) {
                             is com.example.ads.FeedEntry.Item -> e.value.uriString
                             is com.example.ads.FeedEntry.AdSlot -> "videos_list_ad_${e.index}"
                         } }
-                    ) { entry ->
+                    ) { idx, entry ->
                         when (entry) {
                             is com.example.ads.FeedEntry.AdSlot ->
                                 com.example.ads.InFeedAd(slotKey = "videos_list_${entry.index}")
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
+                                val pos = groupPos(
+                                    prevIsRow = feed.getOrNull(idx - 1) is com.example.ads.FeedEntry.Item,
+                                    nextIsRow = feed.getOrNull(idx + 1) is com.example.ads.FeedEntry.Item
+                                )
                         VideoListCard(
+                            position = pos,
                             video = video,
                             isSelectionMode = isSelecting,
                             isSelected = video.uriString in selectedUris,
@@ -255,7 +263,7 @@ fun VideosScreen(
                                 )
                             },
                             onMenuClick = { viewModel.openActionSheet(video) },
-                            modifier = Modifier.padding(bottom = 10.dp)
+                            modifier = Modifier.padding(bottom = if (pos == GroupPos.Single || pos == GroupPos.Last) 12.dp else 0.dp)
                         )
                             }
                         }
