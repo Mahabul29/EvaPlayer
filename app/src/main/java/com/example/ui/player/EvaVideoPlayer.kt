@@ -921,33 +921,6 @@ fun EvaVideoPlayer(
                         IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.Folder, contentDescription = "Queue", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
-                        // Optional quick buttons (Settings > Player Buttons). Always available in the 3-dot menu too.
-                        if (settings.showTimerButton) {
-                            IconButton(onClick = { showSleepTimerDialog = true }, modifier = Modifier.size(40.dp)) {
-                                Icon(imageVector = Icons.Default.Timer, contentDescription = "Sleep timer", tint = Color.White, modifier = Modifier.size(20.dp))
-                            }
-                        }
-                        if (settings.showAbRepeatButton) {
-                            IconButton(onClick = { onAbRepeatTap() }, modifier = Modifier.size(40.dp)) {
-                                Icon(
-                                    imageVector = Icons.Default.Repeat,
-                                    contentDescription = "A-B repeat",
-                                    tint = if (repeatPointA != null || repeatPointB != null) Color(0xFF2196F3) else Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        if (settings.showScreenshotButton) {
-                            IconButton(
-                                onClick = {
-                                    takePlayerScreenshot(context, currentVideo)
-                                    Toast.makeText(context, "Screenshot saved to Pictures/EvaPlayer", Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(imageVector = Icons.Default.PhotoCamera, contentDescription = "Screenshot", tint = Color.White, modifier = Modifier.size(20.dp))
-                            }
-                        }
                         IconButton(onClick = { showVideoControlSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
