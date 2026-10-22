@@ -8,7 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import com.example.ui.theme.ThemeState
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -65,17 +70,42 @@ fun EvaBottomNavBar(
         NavTabItem(MainTab.SETTINGS, stringResource(R.string.tab_settings), Icons.Filled.Settings, Icons.Outlined.Settings)
     )
 
-    Surface(
-        color = DarkSurface,
+    val light = ThemeState.isLight
+    // Glass palette (frosted tint, rim light, selected capsule)
+    val glassTop = if (light) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.14f)
+    val glassBottom = if (light) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.05f)
+    val rimTop = if (light) Color.White else Color.White.copy(alpha = 0.38f)
+    val rimBottom = if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
+    val selectedGlass = if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
+    val pillShape = RoundedCornerShape(36.dp)
+
+    // Floating pill: the outer Box only provides spacing around it
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .background(DarkSurface)
             .navigationBarsPadding()
-            .height(64.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 10.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceAround,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp)
+                .shadow(
+                    elevation = 14.dp,
+                    shape = pillShape,
+                    ambientColor = Color.Black,
+                    spotColor = Color.Black
+                )
+                .clip(pillShape)
+                .background(Color(0xFF1C1C1E).copy(alpha = if (light) 0.0f else 0.72f))
+                .background(Brush.verticalGradient(listOf(glassTop, glassBottom)))
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(listOf(rimTop, rimBottom)),
+                    shape = pillShape
+                )
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             items.forEach { item ->
@@ -87,37 +117,28 @@ fun EvaBottomNavBar(
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(if (isSelected) selectedGlass else Color.Transparent)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null
                         ) { onTabSelected(item.tab) }
                         .padding(vertical = 4.dp)
                 ) {
-                    // Pill behind selected icon
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .height(34.dp)
-                            .padding(horizontal = 6.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (isSelected) GreenAccent else Color.Transparent)
-                            .padding(horizontal = 16.dp)
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                            contentDescription = item.label,
-                            tint = if (isSelected) MaterialTheme.colorScheme.onPrimary else TextSecondary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-
+                    Icon(
+                        imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
+                        contentDescription = item.label,
+                        tint = if (isSelected) GreenAccent else TextSecondary,
+                        modifier = Modifier.size(26.dp)
+                    )
                     Text(
                         text = item.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (isSelected) GreenAccent else TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (isSelected) TextPrimary else TextSecondary,
                         maxLines = 1,
-                        modifier = Modifier.padding(top = 2.dp)
+                        modifier = Modifier.padding(top = 3.dp)
                     )
                 }
             }
