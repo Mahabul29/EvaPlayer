@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.layout.layout
@@ -135,8 +136,6 @@ fun VideoControlSheet(
     onOpenFeedback: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     val gridItems = mutableListOf<GridActionItem>()
 
     // Row 1: Background Play | Equalizer | Night Mode | Timer
@@ -261,79 +260,52 @@ fun VideoControlSheet(
         )
     )
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color(0xFF1A1A1A),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = null,
-        sheetMaxWidth = 400.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+    PlayerSidePanel(title = "Video Controls", onDismiss = onDismiss, panelWidth = 300.dp, scrollable = false) {
+        // 3-column grid; scrolls inside the panel when there are many actions
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(3),
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = "Video Controls",
-                color = TextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 4.dp)
-            )
-
-            HorizontalDivider(color = DividerDark, modifier = Modifier.padding(bottom = 4.dp))
-
-            // 4-Column Grid
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                items(gridItems.size) { index ->
-                    val item = gridItems[index]
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                onDismiss()
-                                item.onClick()
-                            }
-                            .padding(vertical = 3.dp, horizontal = 2.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(if (item.isActive) GreenAccent.copy(alpha = 0.2f) else Color(0xFF262626))
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.title,
-                                tint = if (item.isActive) GreenAccent else Color.White,
-                                modifier = Modifier.size(17.dp)
-                            )
+            items(gridItems.size) { index ->
+                val item = gridItems[index]
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            onDismiss()
+                            item.onClick()
                         }
-
-                        Spacer(modifier = Modifier.height(2.dp))
-
-                        Text(
-                            text = item.title,
-                            color = if (item.isActive) GreenAccent else TextPrimary,
-                            fontSize = 9.sp,
-                            fontWeight = if (item.isActive) FontWeight.Bold else FontWeight.Normal,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                        .padding(vertical = 6.dp, horizontal = 2.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(if (item.isActive) GreenAccent.copy(alpha = 0.2f) else Color(0xFF262626))
+                    ) {
+                        Icon(
+                            imageVector = item.icon,
+                            contentDescription = item.title,
+                            tint = if (item.isActive) GreenAccent else Color.White,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = item.title,
+                        color = if (item.isActive) GreenAccent else TextPrimary,
+                        fontSize = 10.sp,
+                        fontWeight = if (item.isActive) FontWeight.Bold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
-
-            Spacer(modifier = Modifier.height(4.dp))
         }
     }
 }
