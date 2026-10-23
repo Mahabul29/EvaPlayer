@@ -109,7 +109,7 @@ fun PlayerSidePanel(
         ) {
             // Landscape: half of the screen. Portrait: most of the width.
             val panelW = if (panelWidth != Dp.Unspecified) panelWidth
-                else maxWidth * (if (maxWidth > maxHeight) 0.5f else 0.85f)
+                else maxWidth * (if (maxWidth > maxHeight) 0.5f else 0.85f) // exactly the right half in landscape
             Row(modifier = Modifier.fillMaxSize()) {
                 // Pushes the panel to the RIGHT side
                 Spacer(modifier = Modifier.weight(1f))
@@ -117,21 +117,14 @@ fun PlayerSidePanel(
                     visible = visible,
                     enter = slideInHorizontally(tween(220)) { it + 200 },
                     exit = slideOutHorizontally(tween(200)) { it + 200 },
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(end = 14.dp, top = 10.dp, bottom = 10.dp)
+                    modifier = Modifier.fillMaxHeight()
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxHeight()
                             .width(panelW)
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    listOf(Color(0xF0343434), Color(0xF0181818))
-                                )
-                            )
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                            // Flush with the right / top / bottom edges, translucent so the video shows through
+                            .background(Color(0xD9202020))
                             // swallow taps so touching the panel does not close it
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     ) {
