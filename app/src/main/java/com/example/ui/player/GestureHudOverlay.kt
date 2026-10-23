@@ -88,7 +88,7 @@ fun GestureHudOverlay(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 36.dp)
+                .padding(end = 22.dp)
         ) {
             if (brightnessPercent != null) {
                 SideLevelBar(
@@ -106,7 +106,7 @@ fun GestureHudOverlay(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 36.dp)
+                .padding(start = 22.dp)
         ) {
             if (volumePercent != null) {
                 val isBoosted = volumePercent > 100
@@ -251,7 +251,7 @@ private fun HudProgressCard(
 }
 
 
-/** Slim vertical level bar (like MX Player): icon on top, percentage, bar that fills from the bottom. */
+/** Small slim vertical level bar (like MX Player): icon on top, percentage, bar that fills from the bottom. */
 @Composable
 private fun SideLevelBar(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -262,27 +262,27 @@ private fun SideLevelBar(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.Black.copy(alpha = 0.55f))
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Color.Black.copy(alpha = 0.5f))
+            .padding(horizontal = 7.dp, vertical = 8.dp)
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = indicatorColor, modifier = Modifier.size(22.dp))
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(text = valueText, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(8.dp))
+        Icon(imageVector = icon, contentDescription = null, tint = indicatorColor, modifier = Modifier.size(15.dp))
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(text = valueText, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(5.dp))
         Box(
             contentAlignment = Alignment.BottomCenter,
             modifier = Modifier
-                .width(6.dp)
-                .height(110.dp)
-                .clip(RoundedCornerShape(3.dp))
+                .width(4.dp)
+                .height(64.dp)
+                .clip(RoundedCornerShape(2.dp))
                 .background(ProgressTrackDark)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(fraction.coerceIn(0f, 1f))
-                    .clip(RoundedCornerShape(3.dp))
+                    .clip(RoundedCornerShape(2.dp))
                     .background(indicatorColor)
             )
         }
