@@ -260,7 +260,7 @@ fun VideoControlSheet(
         )
     )
 
-    PlayerSidePanel(title = "Video Controls", onDismiss = onDismiss, panelWidth = 300.dp, scrollable = false) {
+    PlayerSidePanel(title = "Video Controls", onDismiss = onDismiss, scrollable = false) {
         // 3-column grid; scrolls inside the panel when there are many actions
         LazyVerticalGrid(
             columns = GridCells.Fixed(3),
