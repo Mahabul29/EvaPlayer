@@ -1,6 +1,10 @@
 package com.example.ui.player
 
 import android.app.Activity
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.runtime.snapshotFlow
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
@@ -284,6 +288,8 @@ fun EvaVideoPlayer(
 
     // Subtitle & Audio delay
     var selectedSubtitleTrack by remember { mutableStateOf("Off") }
+    // Live subtitle text size (changes instantly from the Subtitles panel, saved when released)
+    var liveSubSizeSp by remember(settings.subTextSizeSp) { mutableIntStateOf(settings.subTextSizeSp) }
     var subtitleDelayMs by remember { mutableIntStateOf(settings.subDelayMs) }
     var audioDelayMs by remember { mutableIntStateOf(settings.audioDelayMs) }
     var selectedAudioTrackIndex by remember { mutableIntStateOf(0) }
@@ -482,10 +488,13 @@ fun EvaVideoPlayer(
 
     // Periodically save history position
     var lastSavedPositionMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(currentPositionMs) {
-        if (currentPositionMs > 2000L && kotlin.math.abs(currentPositionMs - lastSavedPositionMs) >= 5000L) {
-            lastSavedPositionMs = currentPositionMs
-            viewModel.playbackRepo.savePlaybackPosition(currentVideo, currentPositionMs)
+    // (snapshotFlow: reads the position without recomposing the whole player every tick)
+    LaunchedEffect(currentVideo.uriString) {
+        snapshotFlow { currentPositionMs }.collect { pos ->
+            if (pos > 2000L && kotlin.math.abs(pos - lastSavedPositionMs) >= 5000L) {
+                lastSavedPositionMs = pos
+                viewModel.playbackRepo.savePlaybackPosition(currentVideo, pos)
+            }
         }
     }
 
@@ -548,10 +557,10 @@ fun EvaVideoPlayer(
         EqualizerEngine.apply()
     }
 
+    // Root box: the side panels are drawn inside it (no separate Dialog window = no open lag)
+    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Black)
+        modifier = Modifier.fillMaxSize()
     ) {
         val screenWidth = constraints.maxWidth.toFloat()
         val screenHeight = constraints.maxHeight.toFloat()
@@ -586,6 +595,28 @@ fun EvaVideoPlayer(
                 },
                 update = { view ->
                     if (view.player !== exoPlayer) view.player = exoPlayer
+                    // Subtitle look from Settings / Subtitles panel. Embedded styles and font sizes are
+                    // switched off, otherwise most .srt/.ass files ignore the size and nothing changes.
+                    view.subtitleView?.let { sv ->
+                        sv.setApplyEmbeddedStyles(false)
+                        sv.setApplyEmbeddedFontSizes(false)
+                        sv.setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, liveSubSizeSp.toFloat())
+                        fun parse(hex: String, fallback: Int) = try { android.graphics.Color.parseColor(hex) } catch (e: Exception) { fallback }
+                        sv.setStyle(
+                            androidx.media3.ui.CaptionStyleCompat(
+                                parse(settings.subTextColorHex, android.graphics.Color.WHITE),
+                                parse(settings.subBgColorHex, 0x80000000.toInt()),
+                                android.graphics.Color.TRANSPARENT,
+                                when (settings.subEdgeStyle) {
+                                    "Outline" -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE
+                                    "DropShadow" -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
+                                    else -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE
+                                },
+                                android.graphics.Color.BLACK,
+                                if (settings.subBold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+                            )
+                        )
+                    }
                     view.resizeMode = when (currentAspectMode) {
                         AspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                         AspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -783,12 +814,12 @@ fun EvaVideoPlayer(
         }
         AnimatedVisibility(
             visible = promptVisible,
-            enter = fadeIn(tween(350)) + slideInVertically(tween(350)) { -it / 2 },
-            exit = fadeOut(tween(250)) + slideOutVertically(tween(250)) { -it / 2 },
+            enter = fadeIn(tween(250)) + slideInHorizontally(tween(250)) { -it },
+            exit = fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it },
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 64.dp, start = 20.dp, end = 20.dp)
-                .widthIn(max = 340.dp)
+                .align(Alignment.TopStart)
+                .displayCutoutPadding()
+                .padding(top = 56.dp, start = 12.dp)
         ) {
             StartFromBeginningBar(
                 onStartOver = {
@@ -840,8 +871,8 @@ fun EvaVideoPlayer(
         // Controls Overlay with soft gradient scrims
         AnimatedVisibility(
             visible = showControls && !isLocked,
-            enter = fadeIn(tween(300)),
-            exit = fadeOut(tween(300))
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(160))
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Top gradient scrim: black 70% to transparent
@@ -1044,43 +1075,19 @@ fun EvaVideoPlayer(
 
                     // === BOTTOM CONTROLS ===
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Progress Row: Current time (12sp) | Segmented progress bar | Total time (12sp)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset(y = 12.dp) // progress bar sits a little lower
-                                .padding(top = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = formatMs(currentPositionMs),
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                modifier = Modifier.width(52.dp)
-                            )
-
-                            SegmentedProgressBar(
-                                currentPositionMs = currentPositionMs,
-                                bufferedPositionMs = bufferedPositionMs,
-                                durationMs = durationMs,
-                                onSeek = { target ->
-                                    seekSafely(target)
-                                    showResumePrompt = false
-                                    lastInteractionTime = System.currentTimeMillis()
-                                },
-                                pointA = repeatPointA,
-                                pointB = repeatPointB,
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            Text(
-                                text = formatMs(durationMs),
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(52.dp)
-                            )
-                        }
+                        // Progress row lives in its own composable: only it updates while the video plays
+                        PlayerProgressRow(
+                            positionMs = { currentPositionMs },
+                            bufferedMs = { bufferedPositionMs },
+                            durationMs = { durationMs },
+                            pointA = repeatPointA,
+                            pointB = repeatPointB,
+                            onSeek = { target ->
+                                seekSafely(target)
+                                showResumePrompt = false
+                                lastInteractionTime = System.currentTimeMillis()
+                            }
+                        )
 
                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -1188,7 +1195,7 @@ fun EvaVideoPlayer(
                                 ) {
                                     Icon(imageVector = Icons.Default.Speed, contentDescription = "Speed", tint = Color.White, modifier = Modifier.size(24.dp))
                                     Text(
-                                        text = "${currentSpeed.toInt().coerceAtLeast(1)}x",
+                                        text = (if (currentSpeed % 1f == 0f) "${currentSpeed.toInt()}x" else "${currentSpeed}x"),
                                         color = GreenAccent,
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
@@ -1196,27 +1203,6 @@ fun EvaVideoPlayer(
                                             .align(Alignment.BottomEnd)
                                             .padding(end = 4.dp, bottom = 4.dp)
                                     )
-                                }
-
-                                // 3. Video Control (opens Video Control Sheet)
-                                IconButton(
-                                    onClick = {
-                                        showVideoControlSheet = true
-                                        lastInteractionTime = System.currentTimeMillis()
-                                    },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Default.Settings, contentDescription = "Video Controls", tint = Color.White, modifier = Modifier.size(24.dp))
-                                }
-
-                                // 4. Picture-in-Picture
-                                IconButton(
-                                    onClick = {
-                                        enterPictureInPicture(activity)
-                                    },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Default.PictureInPicture, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(24.dp))
                                 }
                             }
                         }
@@ -1352,7 +1338,31 @@ fun EvaVideoPlayer(
             selectedQuality = "Auto",
             onOpenQuality = { showQualityDialog = true },
             onOpenFeedback = { showFeedbackDialog = true },
-            onDismiss = { showVideoControlSheet = false }
+            onDismiss = { showVideoControlSheet = false },
+            aspectModeText = "Aspect: ${currentAspectMode.label}",
+            onCycleAspect = {
+                currentAspectMode = when (currentAspectMode) {
+                    AspectMode.FIT -> AspectMode.FILL
+                    AspectMode.FILL -> AspectMode.ZOOM
+                    AspectMode.ZOOM -> AspectMode.RATIO_16_9
+                    AspectMode.RATIO_16_9 -> AspectMode.RATIO_4_3
+                    AspectMode.RATIO_4_3 -> AspectMode.FIT
+                    else -> AspectMode.FIT
+                }
+                Toast.makeText(context, currentAspectMode.label, Toast.LENGTH_SHORT).show()
+            },
+            onEnterPip = { enterPictureInPicture(activity) },
+            onLockScreen = {
+                isLocked = true
+                showControls = false
+                showUnlockButton = true
+                lastInteractionTime = System.currentTimeMillis()
+            },
+            onOpenSpeed = { showSpeedDialog = true },
+            onResetZoom = {
+                zoomScale = 1f
+                Toast.makeText(context, "Zoom reset", Toast.LENGTH_SHORT).show()
+            }
         )
     }
 
@@ -1404,7 +1414,25 @@ fun EvaVideoPlayer(
             onOpenStyleSettings = { viewModel.navigateTo(ScreenRoute.SubtitleSettings) },
             onLoadFromFile = { Toast.makeText(context, "Browse storage for .srt, .ass, or .vtt...", Toast.LENGTH_SHORT).show() },
             onDismiss = { showSubtitlesSheet = false },
-            tracks = listOf("Off") + textLabels
+            tracks = listOf("Off") + textLabels,
+            textSizeSp = liveSubSizeSp,
+            onTextSizeChange = { liveSubSizeSp = it },
+            onTextSizeCommit = { size ->
+                coroutineScope.launch {
+                    viewModel.settingsRepo.updateSubtitleSettings(
+                        lang = settings.defaultSubtitleLanguage,
+                        textSizeSp = size,
+                        textColorHex = settings.subTextColorHex,
+                        bgColorHex = settings.subBgColorHex,
+                        bold = settings.subBold,
+                        edgeStyle = settings.subEdgeStyle,
+                        position = settings.subPosition,
+                        delayMs = settings.subDelayMs,
+                        autoLoad = settings.subAutoLoadFromFolder,
+                        encoding = settings.subEncoding
+                    )
+                }
+            }
         )
     }
 
@@ -1502,6 +1530,7 @@ fun EvaVideoPlayer(
     if (showFeedbackDialog) {
         FeedbackDialog(onDismiss = { showFeedbackDialog = false })
     }
+    } // end of root Box
 }
 
 // Circular arrow button showing skip duration number inside
@@ -1543,28 +1572,61 @@ private fun CircularSkipButton(
     }
 }
 
+// Small "Start from beginning" pill shown on the left side
 @Composable
 private fun StartFromBeginningBar(
     onStartOver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0E1630)),
-        shape = RoundedCornerShape(50),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xCC0E1630))
+            .border(1.dp, GreenAccent.copy(alpha = 0.6f), RoundedCornerShape(50))
+            .clickable { onStartOver() }
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
-        Button(
-            onClick = onStartOver,
-            colors = ButtonDefaults.buttonColors(containerColor = GreenAccent),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp)
-        ) {
-            Text(
-                stringResource(R.string.start_from_beginning),
-                color = MaterialTheme.colorScheme.onPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        Icon(Icons.Default.Replay, contentDescription = null, tint = GreenAccent, modifier = Modifier.size(13.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(R.string.start_from_beginning),
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+    }
+}
+
+/** Current time | segmented seek bar | total time. Reads the position inside itself so the rest of the player stays still. */
+@Composable
+private fun PlayerProgressRow(
+    positionMs: () -> Long,
+    bufferedMs: () -> Long,
+    durationMs: () -> Long,
+    pointA: Long?,
+    pointB: Long?,
+    onSeek: (Long) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .offset(y = 12.dp) // progress bar sits a little lower
+            .padding(top = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = formatMs(positionMs()), color = Color.White, fontSize = 12.sp, modifier = Modifier.width(52.dp))
+        SegmentedProgressBar(
+            currentPositionMs = positionMs(),
+            bufferedPositionMs = bufferedMs(),
+            durationMs = durationMs(),
+            onSeek = onSeek,
+            pointA = pointA,
+            pointB = pointB,
+            modifier = Modifier.weight(1f)
+        )
+        Text(text = formatMs(durationMs()), color = Color.White, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
     }
 }
 
