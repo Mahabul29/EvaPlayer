@@ -6,6 +6,8 @@ data class PlayerSettings(
     val accentColor: String = "Blue", // "White", "Green", "Purple", "Blue", "Red", "Orange", "Pink"
     val displayLanguage: String = "English", // "English", "Bangla", "Hindi"
 
+    val startTab: String = "Folders", // Home page: "Folders" or "Videos"
+
     // Audio
     val defaultAudioLanguage: String = "Default",
     val audioBoostPercent: Int = 100, // 100% to 200%
