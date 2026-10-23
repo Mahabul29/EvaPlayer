@@ -78,66 +78,106 @@ enum class AspectMode(val label: String) {
     ORIGINAL("Original")
 }
 
+/** 1.0 -> "1x", 1.25 -> "1.25x", 0.5 -> "0.5x" */
+fun formatSpeedLabel(speed: Float): String {
+    val t = String.format("%.2f", speed).trimEnd('0').trimEnd('.')
+    return "${t}x"
+}
+
 @Composable
 fun SpeedSelectionDialog(
     currentSpeed: Float,
     onSpeedSelected: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var sliderSpeed by remember { mutableFloatStateOf(currentSpeed) }
-    val speedChips = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 4.0f)
+    // Presets: 0.5x | 1.0x | 1.10x | 1.15x | 1.25x | Custom
+    val presets = listOf(0.5f, 1.0f, 1.10f, 1.15f, 1.25f)
+    val presetLabels = listOf("0.5x", "1.0x", "1.10x", "1.15x", "1.25x")
+    fun isPreset(v: Float) = presets.any { kotlin.math.abs(it - v) < 0.001f }
 
-    // Same compact centred popup as Subtitles / Audio language
+    var speed by remember { mutableFloatStateOf(currentSpeed) }
+    var customMode by remember { mutableStateOf(!isPreset(currentSpeed)) }
+    var customText by remember {
+        mutableStateOf(if (!isPreset(currentSpeed)) String.format("%.2f", currentSpeed).trimEnd('0').trimEnd('.') else "")
+    }
+
     PlayerCenterDialog(title = "Playback Speed", onDismiss = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
             Text(
-                text = String.format("%.2fx", sliderSpeed),
+                text = formatSpeedLabel(speed),
                 color = GreenAccent,
-                fontSize = 18.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
+                modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 6.dp)
             )
-            Slider(
-                value = sliderSpeed,
-                onValueChange = { sliderSpeed = it },
-                valueRange = 0.25f..4.0f,
-                colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
-            )
-            speedChips.chunked(3).forEach { rowChips ->
+
+            // 6 chips: 3 per row
+            val chips = presetLabels + "Custom"
+            chips.chunked(3).forEachIndexed { rowIdx, rowChips ->
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
                 ) {
-                    rowChips.forEach { sp ->
-                        val isSel = (sliderSpeed == sp)
+                    rowChips.forEachIndexed { colIdx, label ->
+                        val idx = rowIdx * 3 + colIdx
+                        val isCustomChip = idx == presets.size
+                        val selected = if (isCustomChip) customMode
+                            else (!customMode && kotlin.math.abs(presets[idx] - speed) < 0.001f)
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSel) GreenAccent else DarkSurfaceContainer)
-                                .clickable { sliderSpeed = sp }
-                                .padding(vertical = 5.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) GreenAccent else DarkSurfaceContainer)
+                                .clickable {
+                                    if (isCustomChip) {
+                                        customMode = true
+                                    } else {
+                                        customMode = false
+                                        speed = presets[idx]
+                                    }
+                                }
+                                .padding(vertical = 12.dp)
                         ) {
                             Text(
-                                text = "${sp}x",
-                                color = if (isSel) Color.Black else TextPrimary,
-                                fontSize = 11.sp,
-                                fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal
+                                text = label,
+                                color = if (selected) Color.Black else TextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                             )
                         }
                     }
                 }
             }
+
+            if (customMode) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = customText,
+                    onValueChange = { txt ->
+                        val clean = txt.filter { it.isDigit() || it == '.' }.take(5)
+                        customText = clean
+                        clean.toFloatOrNull()?.let { speed = it.coerceIn(0.25f, 4.0f) }
+                    },
+                    singleLine = true,
+                    label = { Text("Custom speed (0.25 - 4.0)") },
+                    suffix = { Text("x") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal
+                    ),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)
+                )
+            }
+
             Button(
                 onClick = {
-                    onSpeedSelected(sliderSpeed)
+                    val final = if (customMode) (customText.toFloatOrNull()?.coerceIn(0.25f, 4.0f) ?: speed) else speed
+                    onSpeedSelected(final)
                     onDismiss()
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = GreenAccent),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)
             ) {
-                Text("Apply", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("Apply", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
         }
     }
