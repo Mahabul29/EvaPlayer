@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -101,6 +102,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _selectedTab = MutableStateFlow(MainTab.FOLDERS)
     val selectedTab: StateFlow<MainTab> = _selectedTab.asStateFlow()
+
+    // True once the saved Home Page (start tab) has been applied, so the splash can hide.
+    private val _startupReady = MutableStateFlow(false)
+    val startupReady: StateFlow<Boolean> = _startupReady.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val saved = settingsRepo.settingsFlow.first().startTab
+            _selectedTab.value = if (saved == "Videos") MainTab.VIDEOS else MainTab.FOLDERS
+            _startupReady.value = true
+        }
+    }
 
     // Navigation history stack for BackHandler
     private val backStack = mutableListOf<ScreenRoute>()
