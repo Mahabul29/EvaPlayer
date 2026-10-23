@@ -81,14 +81,14 @@ fun GestureHudOverlay(
             return@Box
         }
 
-        // Left side: brightness bar (fills upward as you swipe up)
+        // Right side: brightness bar (you swipe on the left half, the bar shows on the right)
         AnimatedVisibility(
             visible = brightnessPercent != null,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 36.dp)
+                .align(Alignment.CenterEnd)
+                .padding(end = 36.dp)
         ) {
             if (brightnessPercent != null) {
                 SideLevelBar(
@@ -99,14 +99,14 @@ fun GestureHudOverlay(
             }
         }
 
-        // Right side: volume bar (fills upward as you swipe up)
+        // Left side: volume bar (you swipe on the right half, the bar shows on the left)
         AnimatedVisibility(
             visible = volumePercent != null,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 36.dp)
+                .align(Alignment.CenterStart)
+                .padding(start = 36.dp)
         ) {
             if (volumePercent != null) {
                 val isBoosted = volumePercent > 100
