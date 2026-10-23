@@ -3,6 +3,8 @@ package com.example.ui.player
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
@@ -13,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,8 +69,11 @@ import com.example.ui.theme.TextSecondary
 
 /**
  * Right-side panel used by every player popup (audio, subtitles, speed, queue, video controls...).
- * It slides in from the right edge, full height; tapping outside or "Close" slides it back out.
- * [scrollable] = false lets the content manage its own scrolling (e.g. a lazy grid or list).
+ *
+ * PlayIt style: a compact dark panel that slides in from the RIGHT edge and slides back out.
+ * It is drawn inside the player's own layout (NOT in a separate Dialog window), so it opens
+ * instantly with no window-creation lag. Tap the dim area outside, the back arrow or press Back to close.
+ * It must be called from inside a Box that fills the player (EvaVideoPlayer does this).
  */
 @Composable
 fun PlayerSidePanel(
@@ -76,10 +83,12 @@ fun PlayerSidePanel(
     scrollable: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    // Landscape: right half of the screen. Portrait: most of the width.
+    val cfg = LocalConfiguration.current
+    val landscape = cfg.screenWidthDp > cfg.screenHeightDp
+    // Landscape: a slim panel (about 40% of the screen, 300-380dp). Portrait: most of the width.
     val width = if (panelWidth != Dp.Unspecified) panelWidth
-        else (cfg.screenWidthDp * (if (cfg.screenWidthDp > cfg.screenHeightDp) 0.5f else 0.85f)).dp
+        else if (landscape) (cfg.screenWidthDp * 0.40f).coerceIn(300f, 380f).dp
+        else (cfg.screenWidthDp * 0.88f).dp
     var visible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
@@ -87,55 +96,64 @@ fun PlayerSidePanel(
     val close: () -> Unit = {
         if (visible) {
             visible = false
-            scope.launch { delay(220); onDismiss() }
+            scope.launch { delay(180); onDismiss() }
         }
     }
     BackHandler(onBack = close)
 
-    Dialog(
-        onDismissRequest = close,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Dim area: tapping it closes the panel (also swallows touches so the video below is not touched)
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(160)),
+            modifier = Modifier.fillMaxSize()
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = slideInHorizontally(tween(220)) { it },
-                exit = slideOutHorizontally(tween(200)) { it },
-                modifier = Modifier.align(Alignment.CenterEnd)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.35f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
+            )
+        }
+        AnimatedVisibility(
+            visible = visible,
+            enter = slideInHorizontally(tween(180)) { it },
+            exit = slideOutHorizontally(tween(160)) { it },
+            modifier = Modifier.align(Alignment.CenterEnd)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(width)
+                    .clip(RoundedCornerShape(topStart = 18.dp, bottomStart = 18.dp))
+                    .background(Color(0xF2202020))
+                    // swallow taps so touching the panel does not close it
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .displayCutoutPadding()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
+                // Header: back arrow + title
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Icon(Icons.Default.ArrowBackIosNew, contentDescription = stringResource(R.string.close), tint = TextPrimary, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(title, color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // Body. Always scrollable so long lists / the video-controls grid can be pulled up.
                 Column(
                     modifier = Modifier
-                        .fillMaxHeight()
-                        .width(width)
-                        .background(Color(0xF2202020))
-                        // swallow taps so touching the panel does not close it
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 ) {
-                    // Header: back arrow + title
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
-                            .padding(horizontal = 14.dp, vertical = 14.dp)
-                    ) {
-                        Icon(Icons.Default.ArrowBackIosNew, contentDescription = stringResource(R.string.close), tint = TextPrimary, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text(title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                    ) {
-                        content()
-                    }
+                    content()
                 }
             }
         }
@@ -163,13 +181,13 @@ fun PlayerChoiceRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 18.dp, vertical = 18.dp)
+                .padding(horizontal = 16.dp, vertical = 13.dp)
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
                     label,
                     color = if (selected) GreenAccent else TextPrimary,
-                    fontSize = 17.sp,
+                    fontSize = 15.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
