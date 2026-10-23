@@ -1167,8 +1167,8 @@ fun EvaVideoPlayer(
                                 }
                             }
 
-                            // Right side: glass pill -> Fit | Subtitles | Language | Speed | Video Control | PiP
-                            GlassPill {
+                            // Right side: Fit | Speed | Video Control | PiP
+                            Row(verticalAlignment = Alignment.CenterVertically) {
                                 // 1. Fit (aspect ratio)
                                 IconButton(
                                     onClick = {
@@ -1188,29 +1188,7 @@ fun EvaVideoPlayer(
                                     Icon(imageVector = Icons.Default.AspectRatio, contentDescription = "Aspect Ratio", tint = Color.White, modifier = Modifier.size(22.dp))
                                 }
 
-                                // 2. Subtitles
-                                IconButton(
-                                    onClick = {
-                                        showSubtitlesSheet = true
-                                        lastInteractionTime = System.currentTimeMillis()
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Default.ClosedCaption, contentDescription = "Subtitles", tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
-
-                                // 3. Audio language
-                                IconButton(
-                                    onClick = {
-                                        showLanguageSheet = true
-                                        lastInteractionTime = System.currentTimeMillis()
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Default.Translate, contentDescription = "Audio Language", tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
-
-                                // 4. Speed (badge shows 1x, 1.25x, ...)
+                                // 2. Speed (badge shows 1x, 1.25x, ...)
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
@@ -1233,7 +1211,7 @@ fun EvaVideoPlayer(
                                     )
                                 }
 
-                                // 5. Video Control (opens Video Control Sheet)
+                                // 3. Video Control (opens Video Control Sheet)
                                 IconButton(
                                     onClick = {
                                         showVideoControlSheet = true
@@ -1244,7 +1222,7 @@ fun EvaVideoPlayer(
                                     Icon(imageVector = Icons.Default.Settings, contentDescription = "Video Controls", tint = Color.White, modifier = Modifier.size(22.dp))
                                 }
 
-                                // 6. Picture-in-Picture
+                                // 4. Picture-in-Picture
                                 IconButton(
                                     onClick = { enterPictureInPicture(activity, exoPlayer) },
                                     modifier = Modifier.size(40.dp)
@@ -1629,21 +1607,6 @@ private fun enterPictureInPicture(activity: Activity?, player: Player?) {
             Toast.makeText(activity, "Picture-in-Picture is not available", Toast.LENGTH_SHORT).show()
         }
     }
-}
-
-/** Frosted-glass capsule: translucent gradient + light rim. */
-@Composable
-private fun GlassPill(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
-    val shape = RoundedCornerShape(26.dp)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.06f))))
-            .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
-            .padding(horizontal = 4.dp),
-        content = content
-    )
 }
 
 private fun takePlayerScreenshot(context: Context, video: VideoItem) {
