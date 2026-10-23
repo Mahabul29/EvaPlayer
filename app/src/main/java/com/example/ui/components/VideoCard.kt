@@ -64,13 +64,17 @@ fun VideoListCard(
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
     onLongClick: () -> Unit = {},
-    position: GroupPos = GroupPos.Single
+    position: GroupPos = GroupPos.Single,
+    glass: Boolean = false
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
             .clip(position.shape())
-            .background(if (isSelected) GreenAccent.copy(alpha = 0.18f) else DarkSurface)
+            .then(
+                if (glass) Modifier.glass(position.shape(), isSelected)
+                else Modifier.background(if (isSelected) GreenAccent.copy(alpha = 0.18f) else DarkSurface)
+            )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Row(
@@ -193,15 +197,18 @@ fun VideoGridCard(
     modifier: Modifier = Modifier,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
-    onLongClick: () -> Unit = {}
+    onLongClick: () -> Unit = {},
+    glass: Boolean = false
 ) {
     Card(
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) GreenAccent.copy(alpha = 0.18f) else DarkSurface
+            containerColor = if (glass) Color.Transparent
+            else if (isSelected) GreenAccent.copy(alpha = 0.18f) else DarkSurface
         ),
         shape = RoundedCornerShape(10.dp),
         modifier = modifier
             .fillMaxWidth()
+            .then(if (glass) Modifier.glass(RoundedCornerShape(10.dp), isSelected) else Modifier)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
