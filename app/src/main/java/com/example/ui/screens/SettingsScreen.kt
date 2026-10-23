@@ -208,21 +208,12 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 4.dp, bottom = 16.dp)
                 )
             }
-            // 7 small ads in total: 1 under the title, 1 under the search box and 1 after each of the 5 folders
-            // (Appearance, Audio, Screen, More, About). Big rectangle ad removed.
-            item(key = "ad_0") { SettingsLittleAd(0) }
             item(key = "search") {
                 SettingsSearchField(query = query, onQueryChange = { query = it })
             }
-            item(key = "ad_1") { SettingsLittleAd(1) }
-            var adIndex = 2
             grouped.forEach { (section, rows) ->
                 item(key = "h_$section") { SectionHeader(section) }
                 item(key = "g_$section") { SettingsGroup(rows) }
-                if (adIndex < 7) {
-                    val idx = adIndex++
-                    item(key = "ad_$idx") { SettingsLittleAd(idx) }
-                }
             }
             if (grouped.isEmpty()) {
                 item(key = "empty") {
@@ -586,16 +577,5 @@ private fun SingleChoiceDialog(
                 Text("Cancel", color = TextPrimary)
             }
         }
-    )
-}
-
-/** Small (320x50) banner used between the Settings folders. Two ad units alternate. */
-@Composable
-private fun SettingsLittleAd(index: Int) {
-    com.example.ads.AdMobBanner(
-        unitId = if (index % 2 == 0) com.example.ads.AdMobUnits.LITTLE_BANNER else com.example.ads.AdMobUnits.LITTLE_ADS_2,
-        size = com.example.ads.AdMobSize.SMALL,
-        modifier = Modifier.padding(vertical = 6.dp),
-        cacheKey = "settings_ad_$index"
     )
 }
