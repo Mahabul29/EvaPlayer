@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
@@ -250,36 +251,38 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Opening screen: app icon with "EvaPLAYER" and "make your day" below it. */
+/** Opening screen: blue play icon with "Eva PLAYER" and "make your day" below it. */
 @Composable
 private fun EvaSplash() {
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(com.example.ui.theme.DarkBackground)
+            .background(androidx.compose.ui.graphics.Color(0xFF08122A))
             // swallow touches so nothing underneath reacts while the splash is visible
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(
-                painter = painterResource(R.drawable.ic_eva_logo),
+                painter = painterResource(R.drawable.ic_eva_play),
                 contentDescription = "EvaPlayer",
-                modifier = Modifier.size(112.dp).clip(RoundedCornerShape(26.dp))
+                modifier = Modifier.size(150.dp)
             )
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(22.dp))
             Text(
-                text = "EvaPLAYER",
-                color = com.example.ui.theme.TextPrimary,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+                text = androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF1FB4F2))) { append("Eva ") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color.White)) { append("PLAYER") }
+                },
+                fontSize = 38.sp,
+                fontWeight = FontWeight.Bold
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
                 text = "make your day",
-                color = com.example.ui.theme.TextSecondary,
-                fontSize = 14.sp
+                color = androidx.compose.ui.graphics.Color(0xFF7C879E),
+                fontSize = 17.sp,
+                letterSpacing = 2.sp
             )
         }
     }
