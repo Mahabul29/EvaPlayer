@@ -20,6 +20,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import com.example.data.model.VideoItem
 import com.example.ui.player.EvaVideoPlayer
@@ -108,12 +125,21 @@ class MainActivity : ComponentActivity() {
             val selectedUris by viewModel.selectedUris.collectAsState()
             BackHandler(enabled = selectedUris.isNotEmpty()) { viewModel.clearSelection() }
 
+            val startupReady by viewModel.startupReady.collectAsState()
+            // Show the splash for at least ~1.2s, and until the saved Home Page is applied.
+            var minSplashDone by remember { androidx.compose.runtime.mutableStateOf(savedInstanceState != null) }
+            LaunchedEffect(Unit) {
+                if (!minSplashDone) { kotlinx.coroutines.delay(1200); minSplashDone = true }
+            }
+            val showSplash = !(startupReady && minSplashDone)
+
             EvaPlayerTheme(
                 themeMode = settings.theme,
                 accentColorName = settings.accentColor
             ) {
               // No stretch/lift overscroll effect, so the page never jumps while scrolling
               CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+               androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
                 when (val route = currentScreen) {
                     is ScreenRoute.Main -> {
                         HomeScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
@@ -168,6 +194,8 @@ class MainActivity : ComponentActivity() {
                 }
                 // Three-dot menus and dialogs work on every screen
                 VideoSheetsHost(viewModel = viewModel)
+                if (showSplash) EvaSplash()
+               }
               }
             }
         }
@@ -218,6 +246,41 @@ class MainActivity : ComponentActivity() {
             viewModel.navigateTo(ScreenRoute.Player(video = video))
             // Do not replay the same link when the Activity is recreated (e.g. language change)
             setIntent(Intent())
+        }
+    }
+}
+
+/** Opening screen: app icon with "EvaPLAYER" and "make your day" below it. */
+@Composable
+private fun EvaSplash() {
+    androidx.compose.foundation.layout.Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(com.example.ui.theme.DarkBackground)
+            // swallow touches so nothing underneath reacts while the splash is visible
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(
+                painter = painterResource(R.drawable.ic_eva_logo),
+                contentDescription = "EvaPlayer",
+                modifier = Modifier.size(112.dp).clip(RoundedCornerShape(26.dp))
+            )
+            Spacer(Modifier.height(18.dp))
+            Text(
+                text = "EvaPLAYER",
+                color = com.example.ui.theme.TextPrimary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "make your day",
+                color = com.example.ui.theme.TextSecondary,
+                fontSize = 14.sp
+            )
         }
     }
 }
