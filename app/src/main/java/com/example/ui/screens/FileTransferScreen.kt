@@ -228,6 +228,9 @@ fun FileTransferScreen(
             }
         }
 
+        // Wi-Fi / Bluetooth / Location / Nearby-permission cards (only shown while something is missing)
+        com.example.ui.components.ShareReadinessCards()
+
         when (currentMode) {
             0 -> ShareHome(
                 onSend = { if (isServerRunning) currentMode = 1 else showSendInfo = true },
