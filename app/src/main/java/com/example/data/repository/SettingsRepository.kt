@@ -18,6 +18,7 @@ class SettingsRepository(private val context: Context) {
         val THEME = stringPreferencesKey("theme")
         val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val DISPLAY_LANGUAGE = stringPreferencesKey("display_language")
+        val START_TAB = stringPreferencesKey("start_tab")
         val DEFAULT_AUDIO_LANG = stringPreferencesKey("default_audio_lang")
         val AUDIO_BOOST_PERCENT = intPreferencesKey("audio_boost_percent")
         val AUDIO_DELAY_MS = intPreferencesKey("audio_delay_ms")
@@ -49,6 +50,7 @@ class SettingsRepository(private val context: Context) {
             theme = preferences[PreferencesKeys.THEME] ?: "Dark",
             accentColor = preferences[PreferencesKeys.ACCENT_COLOR] ?: "Blue",
             displayLanguage = preferences[PreferencesKeys.DISPLAY_LANGUAGE] ?: "English",
+            startTab = preferences[PreferencesKeys.START_TAB] ?: "Folders",
             defaultAudioLanguage = preferences[PreferencesKeys.DEFAULT_AUDIO_LANG] ?: "Default",
             audioBoostPercent = preferences[PreferencesKeys.AUDIO_BOOST_PERCENT] ?: 100,
             audioDelayMs = preferences[PreferencesKeys.AUDIO_DELAY_MS] ?: 0,
@@ -86,6 +88,10 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun updateDisplayLanguage(lang: String) {
         context.dataStore.edit { it[PreferencesKeys.DISPLAY_LANGUAGE] = lang }
+    }
+
+    suspend fun updateStartTab(tab: String) {
+        context.dataStore.edit { it[PreferencesKeys.START_TAB] = tab }
     }
 
     suspend fun updateDefaultAudioLanguage(lang: String) {
