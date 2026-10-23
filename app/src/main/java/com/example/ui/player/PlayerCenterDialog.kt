@@ -37,7 +37,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBackIosNew
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,10 +72,14 @@ import com.example.ui.theme.TextSecondary
 fun PlayerSidePanel(
     title: String,
     onDismiss: () -> Unit,
-    panelWidth: Dp = 250.dp,
+    panelWidth: Dp = Dp.Unspecified,
     scrollable: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    // Landscape: right half of the screen. Portrait: most of the width.
+    val width = if (panelWidth != Dp.Unspecified) panelWidth
+        else (cfg.screenWidthDp * (if (cfg.screenWidthDp > cfg.screenHeightDp) 0.5f else 0.85f)).dp
     var visible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
@@ -102,37 +110,31 @@ fun PlayerSidePanel(
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(panelWidth)
-                        .background(DarkSurface.copy(alpha = 0.94f))
+                        .width(width)
+                        .background(Color(0xF2202020))
                         // swallow taps so touching the panel does not close it
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(top = 10.dp)
                 ) {
-                    Text(
-                        text = title,
-                        color = TextPrimary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-                    )
-                    Spacer(Modifier.height(4.dp))
+                    // Header: back arrow + title
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
+                            .padding(horizontal = 14.dp, vertical = 14.dp)
+                    ) {
+                        Icon(Icons.Default.ArrowBackIosNew, contentDescription = stringResource(R.string.close), tint = TextPrimary, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text(title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                     Column(
                         modifier = Modifier
                             .weight(1f)
                             .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                            .padding(horizontal = 10.dp)
                     ) {
                         content()
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        TextButton(onClick = close) {
-                            Text(stringResource(R.string.close), color = GreenAccent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
-                        }
                     }
                 }
             }
@@ -155,22 +157,27 @@ fun PlayerChoiceRow(
     subtitle: String? = null,
     onClick: () -> Unit
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 11.dp)
-    ) {
-        Text(
-            label,
-            color = if (selected) GreenAccent else TextPrimary,
-            fontSize = 16.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (subtitle != null) Text(subtitle, color = TextSecondary, fontSize = 11.sp, textAlign = TextAlign.Center)
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 18.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    label,
+                    color = if (selected) GreenAccent else TextPrimary,
+                    fontSize = 17.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (subtitle != null) Text(subtitle, color = TextSecondary, fontSize = 12.sp)
+            }
+            if (selected) Icon(Icons.Default.Check, null, tint = GreenAccent, modifier = Modifier.size(20.dp))
+        }
+        androidx.compose.material3.HorizontalDivider(color = Color.White.copy(alpha = 0.10f), thickness = 1.dp)
     }
 }
