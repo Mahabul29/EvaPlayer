@@ -243,7 +243,12 @@ fun FolderDetailScreen(
                     )
                 )
             }
-            val feed = com.example.ads.withAdSlots(folderVideos, com.example.ads.AdMobConfig.FOLDER_VIDEO_EVERY, com.example.ads.AdMobConfig.FOLDER_VIDEO_MAX_ADS)
+            // 5 videos, small ad, 5 videos, small ad ... (no limit). Grid uses 6 so the 2 columns stay even.
+            val feed = com.example.ads.withAdSlots(
+                folderVideos,
+                if (isGrid) com.example.ads.AdMobConfig.VIDEO_GRID_EVERY else com.example.ads.AdMobConfig.FOLDER_VIDEO_EVERY,
+                com.example.ads.AdMobConfig.UNLIMITED
+            )
             if (isGrid) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -266,6 +271,7 @@ fun FolderDetailScreen(
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
                         VideoGridCard(
+                            glass = true,
                             video = video,
                             isSelectionMode = isSelecting,
                             isSelected = video.uriString in selectedUris,
@@ -297,6 +303,7 @@ fun FolderDetailScreen(
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
                         VideoListCard(
+                            glass = true,
                             video = video,
                             isSelectionMode = isSelecting,
                             isSelected = video.uriString in selectedUris,
