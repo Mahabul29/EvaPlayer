@@ -49,7 +49,7 @@ fun AudioLanguageSheet(
             )
         }
         HorizontalDivider(color = DividerDark, modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp))
-        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
             Text("Audio delay: ${delay.toInt()} ms", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Slider(
                 value = delay.coerceIn(-500f, 500f),
