@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Headphones
@@ -96,7 +96,6 @@ fun SettingsScreen(
     var showDialogType by remember { mutableStateOf<String?>(null) }
 
     var query by remember { mutableStateOf("") }
-    var currentIcon by remember { mutableStateOf(com.example.AppIconManager.current(context)) }
 
     val secAppearance = stringResource(R.string.section_appearance)
     val secAudio = stringResource(R.string.section_audio)
@@ -112,8 +111,8 @@ fun SettingsScreen(
             value = settings.accentColor, onClick = { showDialogType = "ACCENT" }),
         SettingEntry(secAppearance, Icons.Default.Language, stringResource(R.string.display_language), stringResource(R.string.display_language_sub),
             value = settings.displayLanguage, onClick = { showDialogType = "LANGUAGE" }),
-        SettingEntry(secAppearance, Icons.Default.Apps, "App Icon", "Change the EvaPlayer icon on your home screen",
-            value = currentIcon.label, onClick = { showDialogType = "APP_ICON" }),
+        SettingEntry(secAppearance, Icons.Default.Home, "Home Page", "Which page opens when you start EvaPlayer",
+            value = settings.startTab, onClick = { showDialogType = "HOME_PAGE" }),
 
         // === AUDIO ===
         SettingEntry(secAudio, Icons.Default.VolumeUp, stringResource(R.string.audio_boost), stringResource(R.string.audio_boost_sub),
@@ -169,7 +168,7 @@ fun SettingsScreen(
     val synonyms = mapOf(
         "Subtitles" to "subtitle caption captions cc srt text size color font",
         "Privacy & Storage" to "privacy storage pin lock password hidden history biometric fingerprint private",
-        "App Icon" to "icon launcher logo home screen blue green red dark",
+        "Home Page" to "home start startup default page tab folders videos open launch",
         "Theme" to "dark light amoled black mode appearance",
         "Accent Color" to "colour color blue green red purple orange pink",
         "Display Language" to "language bangla hindi english translate",
@@ -300,13 +299,13 @@ fun SettingsScreen(
                 onDismiss = { showDialogType = null }
             )
         }
-        "APP_ICON" -> {
-            AppIconDialog(
-                selected = currentIcon,
-                onSelect = { icon ->
-                    com.example.AppIconManager.set(context, icon)
-                    currentIcon = icon
-                    viewModel.showToast("Icon changed to ${icon.label}. It may take a few seconds to update on your home screen.")
+        "HOME_PAGE" -> {
+            SingleChoiceDialog(
+                title = "Home Page",
+                options = listOf("Folders", "Videos"),
+                selected = settings.startTab,
+                onSelect = {
+                    coroutineScope.launch { viewModel.settingsRepo.updateStartTab(it) }
                     showDialogType = null
                 },
                 onDismiss = { showDialogType = null }
@@ -584,61 +583,6 @@ private fun SingleChoiceDialog(
             TextButton(onClick = onDismiss) {
                 Text("Cancel", color = TextPrimary)
             }
-        }
-    )
-}
-
-
-@Composable
-private fun AppIconDialog(
-    selected: com.example.AppIcon,
-    onSelect: (com.example.AppIcon) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = DarkSurface,
-        title = { Text("App Icon", color = TextPrimary, fontWeight = FontWeight.Bold) },
-        text = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                com.example.AppIcon.values().forEach { icon ->
-                    val isSelected = icon == selected
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelect(icon) }
-                            .padding(4.dp)
-                    ) {
-                        androidx.compose.foundation.Image(
-                            painter = androidx.compose.ui.res.painterResource(icon.previewRes),
-                            contentDescription = icon.label,
-                            modifier = Modifier
-                                .size(52.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .border(
-                                    width = if (isSelected) 2.dp else 0.dp,
-                                    color = if (isSelected) GreenAccent else Color.Transparent,
-                                    shape = RoundedCornerShape(13.dp)
-                                )
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = icon.label,
-                            color = if (isSelected) GreenAccent else TextSecondary,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = TextPrimary) }
         }
     )
 }
