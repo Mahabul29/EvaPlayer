@@ -1,10 +1,6 @@
 package com.example.ui.player
 
 import android.app.Activity
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.runtime.snapshotFlow
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
@@ -217,6 +213,18 @@ fun EvaVideoPlayer(
     var exoPlayer by remember { mutableStateOf(createPlayer()) }
 
     var isPlaying by remember { mutableStateOf(true) }
+    // Let MainActivity know when Home / swipe-up should open the PiP window
+    androidx.compose.runtime.LaunchedEffect(isPlaying, exoPlayer, settings.pipEnabled) {
+        PipState.autoEnter = isPlaying && settings.pipEnabled
+        PipState.player = exoPlayer
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            PipState.autoEnter = false
+            PipState.player = null
+            PipState.isInPip.value = false
+        }
+    }
     var currentPositionMs by remember { mutableLongStateOf(0L) }
     var bufferedPositionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(currentVideo.durationMs.coerceAtLeast(1L)) }
@@ -288,8 +296,6 @@ fun EvaVideoPlayer(
 
     // Subtitle & Audio delay
     var selectedSubtitleTrack by remember { mutableStateOf("Off") }
-    // Live subtitle text size (changes instantly from the Subtitles panel, saved when released)
-    var liveSubSizeSp by remember(settings.subTextSizeSp) { mutableIntStateOf(settings.subTextSizeSp) }
     var subtitleDelayMs by remember { mutableIntStateOf(settings.subDelayMs) }
     var audioDelayMs by remember { mutableIntStateOf(settings.audioDelayMs) }
     var selectedAudioTrackIndex by remember { mutableIntStateOf(0) }
@@ -488,13 +494,10 @@ fun EvaVideoPlayer(
 
     // Periodically save history position
     var lastSavedPositionMs by remember { mutableLongStateOf(0L) }
-    // (snapshotFlow: reads the position without recomposing the whole player every tick)
-    LaunchedEffect(currentVideo.uriString) {
-        snapshotFlow { currentPositionMs }.collect { pos ->
-            if (pos > 2000L && kotlin.math.abs(pos - lastSavedPositionMs) >= 5000L) {
-                lastSavedPositionMs = pos
-                viewModel.playbackRepo.savePlaybackPosition(currentVideo, pos)
-            }
+    LaunchedEffect(currentPositionMs) {
+        if (currentPositionMs > 2000L && kotlin.math.abs(currentPositionMs - lastSavedPositionMs) >= 5000L) {
+            lastSavedPositionMs = currentPositionMs
+            viewModel.playbackRepo.savePlaybackPosition(currentVideo, currentPositionMs)
         }
     }
 
@@ -557,10 +560,10 @@ fun EvaVideoPlayer(
         EqualizerEngine.apply()
     }
 
-    // Root box: the side panels are drawn inside it (no separate Dialog window = no open lag)
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black)
     ) {
         val screenWidth = constraints.maxWidth.toFloat()
         val screenHeight = constraints.maxHeight.toFloat()
@@ -595,28 +598,6 @@ fun EvaVideoPlayer(
                 },
                 update = { view ->
                     if (view.player !== exoPlayer) view.player = exoPlayer
-                    // Subtitle look from Settings / Subtitles panel. Embedded styles and font sizes are
-                    // switched off, otherwise most .srt/.ass files ignore the size and nothing changes.
-                    view.subtitleView?.let { sv ->
-                        sv.setApplyEmbeddedStyles(false)
-                        sv.setApplyEmbeddedFontSizes(false)
-                        sv.setFixedTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, liveSubSizeSp.toFloat())
-                        fun parse(hex: String, fallback: Int) = try { android.graphics.Color.parseColor(hex) } catch (e: Exception) { fallback }
-                        sv.setStyle(
-                            androidx.media3.ui.CaptionStyleCompat(
-                                parse(settings.subTextColorHex, android.graphics.Color.WHITE),
-                                parse(settings.subBgColorHex, 0x80000000.toInt()),
-                                android.graphics.Color.TRANSPARENT,
-                                when (settings.subEdgeStyle) {
-                                    "Outline" -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE
-                                    "DropShadow" -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW
-                                    else -> androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_NONE
-                                },
-                                android.graphics.Color.BLACK,
-                                if (settings.subBold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
-                            )
-                        )
-                    }
                     view.resizeMode = when (currentAspectMode) {
                         AspectMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
                         AspectMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
@@ -814,12 +795,12 @@ fun EvaVideoPlayer(
         }
         AnimatedVisibility(
             visible = promptVisible,
-            enter = fadeIn(tween(250)) + slideInHorizontally(tween(250)) { -it },
-            exit = fadeOut(tween(200)) + slideOutHorizontally(tween(200)) { -it },
+            enter = fadeIn(tween(350)) + slideInVertically(tween(350)) { -it / 2 },
+            exit = fadeOut(tween(250)) + slideOutVertically(tween(250)) { -it / 2 },
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .displayCutoutPadding()
-                .padding(top = 56.dp, start = 12.dp)
+                .align(Alignment.TopCenter)
+                .padding(top = 64.dp, start = 20.dp, end = 20.dp)
+                .widthIn(max = 340.dp)
         ) {
             StartFromBeginningBar(
                 onStartOver = {
@@ -870,9 +851,9 @@ fun EvaVideoPlayer(
 
         // Controls Overlay with soft gradient scrims
         AnimatedVisibility(
-            visible = showControls && !isLocked,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(160))
+            visible = showControls && !isLocked && !PipState.isInPip.value,
+            enter = fadeIn(tween(300)),
+            exit = fadeOut(tween(300))
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Top gradient scrim: black 70% to transparent
@@ -1075,19 +1056,43 @@ fun EvaVideoPlayer(
 
                     // === BOTTOM CONTROLS ===
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Progress row lives in its own composable: only it updates while the video plays
-                        PlayerProgressRow(
-                            positionMs = { currentPositionMs },
-                            bufferedMs = { bufferedPositionMs },
-                            durationMs = { durationMs },
-                            pointA = repeatPointA,
-                            pointB = repeatPointB,
-                            onSeek = { target ->
-                                seekSafely(target)
-                                showResumePrompt = false
-                                lastInteractionTime = System.currentTimeMillis()
-                            }
-                        )
+                        // Progress Row: Current time (12sp) | Segmented progress bar | Total time (12sp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .offset(y = 12.dp) // progress bar sits a little lower
+                                .padding(top = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = formatMs(currentPositionMs),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                modifier = Modifier.width(52.dp)
+                            )
+
+                            SegmentedProgressBar(
+                                currentPositionMs = currentPositionMs,
+                                bufferedPositionMs = bufferedPositionMs,
+                                durationMs = durationMs,
+                                onSeek = { target ->
+                                    seekSafely(target)
+                                    showResumePrompt = false
+                                    lastInteractionTime = System.currentTimeMillis()
+                                },
+                                pointA = repeatPointA,
+                                pointB = repeatPointB,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            Text(
+                                text = formatMs(durationMs),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(52.dp)
+                            )
+                        }
 
                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -1162,8 +1167,8 @@ fun EvaVideoPlayer(
                                 }
                             }
 
-                            // Right side
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Right side: glass pill -> Fit | Subtitles | Language | Speed | Video Control | PiP
+                            GlassPill {
                                 // 1. Fit (aspect ratio)
                                 IconButton(
                                     onClick = {
@@ -1178,31 +1183,73 @@ fun EvaVideoPlayer(
                                         Toast.makeText(context, currentAspectMode.label, Toast.LENGTH_SHORT).show()
                                         lastInteractionTime = System.currentTimeMillis()
                                     },
-                                    modifier = Modifier.size(44.dp)
+                                    modifier = Modifier.size(40.dp)
                                 ) {
-                                    Icon(imageVector = Icons.Default.AspectRatio, contentDescription = "Aspect Ratio", tint = Color.White, modifier = Modifier.size(24.dp))
+                                    Icon(imageVector = Icons.Default.AspectRatio, contentDescription = "Aspect Ratio", tint = Color.White, modifier = Modifier.size(22.dp))
                                 }
 
-                                // 2. Speed Up (with badge)
+                                // 2. Subtitles
+                                IconButton(
+                                    onClick = {
+                                        showSubtitlesSheet = true
+                                        lastInteractionTime = System.currentTimeMillis()
+                                    },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.ClosedCaption, contentDescription = "Subtitles", tint = Color.White, modifier = Modifier.size(22.dp))
+                                }
+
+                                // 3. Audio language
+                                IconButton(
+                                    onClick = {
+                                        showLanguageSheet = true
+                                        lastInteractionTime = System.currentTimeMillis()
+                                    },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.Translate, contentDescription = "Audio Language", tint = Color.White, modifier = Modifier.size(22.dp))
+                                }
+
+                                // 4. Speed (badge shows 1x, 1.25x, ...)
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
-                                        .size(44.dp)
+                                        .size(40.dp)
+                                        .clip(CircleShape)
                                         .clickable {
                                             showSpeedDialog = true
                                             lastInteractionTime = System.currentTimeMillis()
                                         }
                                 ) {
-                                    Icon(imageVector = Icons.Default.Speed, contentDescription = "Speed", tint = Color.White, modifier = Modifier.size(24.dp))
+                                    Icon(imageVector = Icons.Default.Speed, contentDescription = "Speed", tint = Color.White, modifier = Modifier.size(22.dp))
                                     Text(
-                                        text = (if (currentSpeed % 1f == 0f) "${currentSpeed.toInt()}x" else "${currentSpeed}x"),
+                                        text = formatSpeedLabel(currentSpeed),
                                         color = GreenAccent,
-                                        fontSize = 9.sp,
+                                        fontSize = 8.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier
                                             .align(Alignment.BottomEnd)
-                                            .padding(end = 4.dp, bottom = 4.dp)
+                                            .padding(end = 1.dp, bottom = 3.dp)
                                     )
+                                }
+
+                                // 5. Video Control (opens Video Control Sheet)
+                                IconButton(
+                                    onClick = {
+                                        showVideoControlSheet = true
+                                        lastInteractionTime = System.currentTimeMillis()
+                                    },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.Settings, contentDescription = "Video Controls", tint = Color.White, modifier = Modifier.size(22.dp))
+                                }
+
+                                // 6. Picture-in-Picture
+                                IconButton(
+                                    onClick = { enterPictureInPicture(activity, exoPlayer) },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(imageVector = Icons.Default.PictureInPicture, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(22.dp))
                                 }
                             }
                         }
@@ -1338,31 +1385,7 @@ fun EvaVideoPlayer(
             selectedQuality = "Auto",
             onOpenQuality = { showQualityDialog = true },
             onOpenFeedback = { showFeedbackDialog = true },
-            onDismiss = { showVideoControlSheet = false },
-            aspectModeText = "Aspect: ${currentAspectMode.label}",
-            onCycleAspect = {
-                currentAspectMode = when (currentAspectMode) {
-                    AspectMode.FIT -> AspectMode.FILL
-                    AspectMode.FILL -> AspectMode.ZOOM
-                    AspectMode.ZOOM -> AspectMode.RATIO_16_9
-                    AspectMode.RATIO_16_9 -> AspectMode.RATIO_4_3
-                    AspectMode.RATIO_4_3 -> AspectMode.FIT
-                    else -> AspectMode.FIT
-                }
-                Toast.makeText(context, currentAspectMode.label, Toast.LENGTH_SHORT).show()
-            },
-            onEnterPip = { enterPictureInPicture(activity) },
-            onLockScreen = {
-                isLocked = true
-                showControls = false
-                showUnlockButton = true
-                lastInteractionTime = System.currentTimeMillis()
-            },
-            onOpenSpeed = { showSpeedDialog = true },
-            onResetZoom = {
-                zoomScale = 1f
-                Toast.makeText(context, "Zoom reset", Toast.LENGTH_SHORT).show()
-            }
+            onDismiss = { showVideoControlSheet = false }
         )
     }
 
@@ -1414,25 +1437,7 @@ fun EvaVideoPlayer(
             onOpenStyleSettings = { viewModel.navigateTo(ScreenRoute.SubtitleSettings) },
             onLoadFromFile = { Toast.makeText(context, "Browse storage for .srt, .ass, or .vtt...", Toast.LENGTH_SHORT).show() },
             onDismiss = { showSubtitlesSheet = false },
-            tracks = listOf("Off") + textLabels,
-            textSizeSp = liveSubSizeSp,
-            onTextSizeChange = { liveSubSizeSp = it },
-            onTextSizeCommit = { size ->
-                coroutineScope.launch {
-                    viewModel.settingsRepo.updateSubtitleSettings(
-                        lang = settings.defaultSubtitleLanguage,
-                        textSizeSp = size,
-                        textColorHex = settings.subTextColorHex,
-                        bgColorHex = settings.subBgColorHex,
-                        bold = settings.subBold,
-                        edgeStyle = settings.subEdgeStyle,
-                        position = settings.subPosition,
-                        delayMs = settings.subDelayMs,
-                        autoLoad = settings.subAutoLoadFromFolder,
-                        encoding = settings.subEncoding
-                    )
-                }
-            }
+            tracks = listOf("Off") + textLabels
         )
     }
 
@@ -1530,7 +1535,6 @@ fun EvaVideoPlayer(
     if (showFeedbackDialog) {
         FeedbackDialog(onDismiss = { showFeedbackDialog = false })
     }
-    } // end of root Box
 }
 
 // Circular arrow button showing skip duration number inside
@@ -1572,72 +1576,74 @@ private fun CircularSkipButton(
     }
 }
 
-// Small "Start from beginning" pill shown on the left side
 @Composable
 private fun StartFromBeginningBar(
     onStartOver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0E1630)),
+        shape = RoundedCornerShape(50),
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(Color(0xCC0E1630))
-            .border(1.dp, GreenAccent.copy(alpha = 0.6f), RoundedCornerShape(50))
-            .clickable { onStartOver() }
-            .padding(horizontal = 10.dp, vertical = 5.dp)
     ) {
-        Icon(Icons.Default.Replay, contentDescription = null, tint = GreenAccent, modifier = Modifier.size(13.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(
-            stringResource(R.string.start_from_beginning),
-            color = Color.White,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
+        Button(
+            onClick = onStartOver,
+            colors = ButtonDefaults.buttonColors(containerColor = GreenAccent),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+        ) {
+            Text(
+                stringResource(R.string.start_from_beginning),
+                color = MaterialTheme.colorScheme.onPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
     }
 }
 
-/** Current time | segmented seek bar | total time. Reads the position inside itself so the rest of the player stays still. */
-@Composable
-private fun PlayerProgressRow(
-    positionMs: () -> Long,
-    bufferedMs: () -> Long,
-    durationMs: () -> Long,
-    pointA: Long?,
-    pointB: Long?,
-    onSeek: (Long) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .offset(y = 12.dp) // progress bar sits a little lower
-            .padding(top = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = formatMs(positionMs()), color = Color.White, fontSize = 12.sp, modifier = Modifier.width(52.dp))
-        SegmentedProgressBar(
-            currentPositionMs = positionMs(),
-            bufferedPositionMs = bufferedMs(),
-            durationMs = durationMs(),
-            onSeek = onSeek,
-            pointA = pointA,
-            pointB = pointB,
-            modifier = Modifier.weight(1f)
-        )
-        Text(text = formatMs(durationMs()), color = Color.White, fontSize = 12.sp, textAlign = TextAlign.End, modifier = Modifier.width(52.dp))
-    }
+/** Shared between the player and MainActivity so PiP works with Home / swipe-up too. */
+object PipState {
+    val isInPip = mutableStateOf(false)
+    @Volatile var autoEnter: Boolean = false
+    @Volatile var player: Player? = null
 }
 
-private fun enterPictureInPicture(activity: Activity?) {
+/** PiP window keeps the real shape of the video (portrait / 16:9 / ultra-wide). */
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.O)
+fun buildPipParams(player: Player?): PictureInPictureParams {
+    var w = player?.videoSize?.width ?: 0
+    var h = player?.videoSize?.height ?: 0
+    if (w <= 0 || h <= 0) { w = 16; h = 9 }
+    val ratio = (w.toFloat() / h.toFloat()).coerceIn(0.42f, 2.38f)
+    return PictureInPictureParams.Builder()
+        .setAspectRatio(Rational((ratio * 1000).toInt(), 1000))
+        .build()
+}
+
+private fun enterPictureInPicture(activity: Activity?, player: Player?) {
     if (activity == null) return
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        val params = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(16, 9))
-            .build()
-        activity.enterPictureInPictureMode(params)
+        try {
+            activity.enterPictureInPictureMode(buildPipParams(player))
+        } catch (_: Throwable) {
+            Toast.makeText(activity, "Picture-in-Picture is not available", Toast.LENGTH_SHORT).show()
+        }
     }
+}
+
+/** Frosted-glass capsule: translucent gradient + light rim. */
+@Composable
+private fun GlassPill(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val shape = RoundedCornerShape(26.dp)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.06f))))
+            .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
+            .padding(horizontal = 4.dp),
+        content = content
+    )
 }
 
 private fun takePlayerScreenshot(context: Context, video: VideoItem) {
