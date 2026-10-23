@@ -32,9 +32,13 @@ fun SubtitlesPlayerSheet(
     onOpenStyleSettings: () -> Unit,
     onLoadFromFile: () -> Unit,
     onDismiss: () -> Unit,
-    tracks: List<String> = listOf("Off")
+    tracks: List<String> = listOf("Off"),
+    textSizeSp: Int = 18,
+    onTextSizeChange: (Int) -> Unit = {},
+    onTextSizeCommit: (Int) -> Unit = {}
 ) {
     var delay by remember(subDelayMs) { mutableFloatStateOf(subDelayMs.toFloat()) }
+    var size by remember { mutableFloatStateOf(textSizeSp.toFloat()) }
     PlayerCenterDialog(title = "Subtitles", onDismiss = onDismiss) {
         tracks.forEach { track ->
             PlayerChoiceRow(
@@ -44,7 +48,16 @@ fun SubtitlesPlayerSheet(
             )
         }
         HorizontalDivider(color = DividerDark, modifier = Modifier.padding(vertical = 4.dp, horizontal = 8.dp))
-        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+            // Text size: changes the subtitles on the video right away
+            Text("Text size: ${size.toInt()} sp", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Slider(
+                value = size.coerceIn(10f, 48f),
+                onValueChange = { size = it; onTextSizeChange(it.toInt()) },
+                onValueChangeFinished = { onTextSizeCommit(size.toInt()) },
+                valueRange = 10f..48f,
+                colors = SliderDefaults.colors(thumbColor = GreenAccent, activeTrackColor = GreenAccent)
+            )
             Text("Subtitle delay: ${delay.toInt()} ms", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Slider(
                 value = delay.coerceIn(-5000f, 5000f),
