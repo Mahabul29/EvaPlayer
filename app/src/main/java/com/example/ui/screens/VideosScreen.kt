@@ -172,7 +172,12 @@ fun VideosScreen(
                 )
             }
         } else {
-            val feed = com.example.ads.withAdSlots(displayedVideos, com.example.ads.AdMobConfig.VIDEO_EVERY)
+            // 5 videos, small ad, 5 videos, small ad ... (no limit). Grid uses 6 so the 2 columns stay even.
+            val feed = com.example.ads.withAdSlots(
+                displayedVideos,
+                if (isGrid) com.example.ads.AdMobConfig.VIDEO_GRID_EVERY else com.example.ads.AdMobConfig.VIDEO_EVERY,
+                com.example.ads.AdMobConfig.UNLIMITED
+            )
             if (isGrid) {
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
@@ -196,10 +201,11 @@ fun VideosScreen(
                     ) { entry ->
                         when (entry) {
                             is com.example.ads.FeedEntry.AdSlot ->
-                                com.example.ads.InFeedAd(slotKey = "videos_grid_${entry.index}")
+                                com.example.ads.InFeedAd(slotKey = "videos_grid_${entry.index}", small = true)
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
                         VideoGridCard(
+                            glass = true,
                             video = video,
                             isSelectionMode = isSelecting,
                             isSelected = video.uriString in selectedUris,
@@ -239,7 +245,7 @@ fun VideosScreen(
                     ) { idx, entry ->
                         when (entry) {
                             is com.example.ads.FeedEntry.AdSlot ->
-                                com.example.ads.InFeedAd(slotKey = "videos_list_${entry.index}")
+                                com.example.ads.InFeedAd(slotKey = "videos_list_${entry.index}", small = true)
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
                                 val pos = groupPos(
@@ -247,6 +253,7 @@ fun VideosScreen(
                                     nextIsRow = feed.getOrNull(idx + 1) is com.example.ads.FeedEntry.Item
                                 )
                         VideoListCard(
+                            glass = true,
                             position = pos,
                             video = video,
                             isSelectionMode = isSelecting,
