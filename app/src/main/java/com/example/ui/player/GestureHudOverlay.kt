@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -88,7 +89,7 @@ fun GestureHudOverlay(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 22.dp)
+                .padding(end = 36.dp)
         ) {
             if (brightnessPercent != null) {
                 SideLevelBar(
@@ -106,7 +107,7 @@ fun GestureHudOverlay(
             exit = fadeOut(),
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 22.dp)
+                .padding(start = 36.dp)
         ) {
             if (volumePercent != null) {
                 val isBoosted = volumePercent > 100
@@ -251,7 +252,7 @@ private fun HudProgressCard(
 }
 
 
-/** Small slim vertical level bar (like MX Player): icon on top, percentage, bar that fills from the bottom. */
+/** Slim vertical level bar (like MX Player): icon on top, percentage, bar that fills from the bottom. */
 @Composable
 private fun SideLevelBar(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -262,27 +263,32 @@ private fun SideLevelBar(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color.Black.copy(alpha = 0.5f))
-            .padding(horizontal = 7.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.08f))
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = indicatorColor, modifier = Modifier.size(15.dp))
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(text = valueText, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-        Spacer(modifier = Modifier.height(5.dp))
+        Icon(imageVector = icon, contentDescription = null, tint = indicatorColor, modifier = Modifier.size(22.dp))
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(text = valueText, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Spacer(modifier = Modifier.height(8.dp))
         Box(
             contentAlignment = Alignment.BottomCenter,
             modifier = Modifier
-                .width(4.dp)
-                .height(64.dp)
-                .clip(RoundedCornerShape(2.dp))
+                .width(6.dp)
+                .height(110.dp)
+                .clip(RoundedCornerShape(3.dp))
                 .background(ProgressTrackDark)
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .fillMaxHeight(fraction.coerceIn(0f, 1f))
-                    .clip(RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(3.dp))
                     .background(indicatorColor)
             )
         }
