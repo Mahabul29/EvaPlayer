@@ -31,6 +31,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.ZoomOutMap
+import androidx.compose.material.icons.filled.PictureInPicture
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
@@ -134,7 +138,14 @@ fun VideoControlSheet(
     selectedQuality: String,
     onOpenQuality: () -> Unit,
     onOpenFeedback: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    // New features in the 3-dot menu
+    aspectModeText: String = "Aspect Ratio",
+    onCycleAspect: () -> Unit = {},
+    onEnterPip: () -> Unit = {},
+    onLockScreen: () -> Unit = {},
+    onOpenSpeed: () -> Unit = {},
+    onResetZoom: () -> Unit = {}
 ) {
     val gridItems = mutableListOf<GridActionItem>()
 
@@ -250,6 +261,12 @@ fun VideoControlSheet(
             onClick = onCycleRotation
         )
     )
+    // New: moved here from the bottom bar + extra features
+    gridItems.add(GridActionItem(title = "Picture in Picture", icon = Icons.Default.PictureInPicture, onClick = onEnterPip))
+    gridItems.add(GridActionItem(title = aspectModeText, icon = Icons.Default.AspectRatio, onClick = onCycleAspect))
+    gridItems.add(GridActionItem(title = "Playback Speed", icon = Icons.Default.Speed, onClick = onOpenSpeed))
+    gridItems.add(GridActionItem(title = "Lock Screen", icon = Icons.Default.Lock, onClick = onLockScreen))
+    gridItems.add(GridActionItem(title = "Reset Zoom", icon = Icons.Default.ZoomOutMap, onClick = onResetZoom))
     // Row 5: Feedback
     gridItems.add(
         GridActionItem(
@@ -260,52 +277,57 @@ fun VideoControlSheet(
         )
     )
 
-    PlayerSidePanel(title = "Video Controls", onDismiss = onDismiss, scrollable = false) {
-        // 3-column grid; scrolls inside the panel when there are many actions
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+    PlayerSidePanel(title = "Video Controls", onDismiss = onDismiss, scrollable = true) {
+        // 3-column grid built from plain Rows (not a lazy grid) so the whole panel scrolls up and down.
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            items(gridItems.size) { index ->
-                val item = gridItems[index]
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            onDismiss()
-                            item.onClick()
+            gridItems.chunked(3).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    rowItems.forEach { item ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    onDismiss()
+                                    item.onClick()
+                                }
+                                .padding(vertical = 6.dp, horizontal = 2.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(if (item.isActive) GreenAccent.copy(alpha = 0.2f) else Color(0xFF262626))
+                            ) {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = item.title,
+                                    tint = if (item.isActive) GreenAccent else Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = item.title,
+                                color = if (item.isActive) GreenAccent else TextPrimary,
+                                fontSize = 10.sp,
+                                fontWeight = if (item.isActive) FontWeight.Bold else FontWeight.Normal,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        .padding(vertical = 6.dp, horizontal = 2.dp)
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (item.isActive) GreenAccent.copy(alpha = 0.2f) else Color(0xFF262626))
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = item.title,
-                            tint = if (item.isActive) GreenAccent else Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = item.title,
-                        color = if (item.isActive) GreenAccent else TextPrimary,
-                        fontSize = 10.sp,
-                        fontWeight = if (item.isActive) FontWeight.Bold else FontWeight.Normal,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    // keep the last row's items the same width as the others
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
