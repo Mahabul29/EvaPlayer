@@ -54,7 +54,7 @@ fun VideoQueueSheet(
     onSelectIndex: (Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    PlayerSidePanel(title = "Play queue (${queue.size})", onDismiss = onDismiss, panelWidth = 300.dp) {
+    PlayerSidePanel(title = "Play queue (${queue.size})", onDismiss = onDismiss) {
         if (queue.isEmpty()) Text("The queue is empty", color = TextSecondary, modifier = Modifier.padding(12.dp))
         queue.forEachIndexed { index, video ->
             val playing = index == currentIndex
