@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import com.example.data.model.VideoItem
 import com.example.ui.player.EvaVideoPlayer
+import com.example.ui.player.PipState
+import com.example.ui.player.buildPipParams
 import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.FileTransferScreen
 import com.example.ui.screens.FolderDetailScreen
@@ -200,6 +202,19 @@ class MainActivity : ComponentActivity() {
               }
             }
         }
+    }
+
+    // Home / swipe-up while a video is playing -> floating PiP window
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (PipState.autoEnter && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try { enterPictureInPictureMode(buildPipParams(PipState.player)) } catch (_: Throwable) {}
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        PipState.isInPip.value = isInPictureInPictureMode
     }
 
     override fun onNewIntent(intent: Intent) {
