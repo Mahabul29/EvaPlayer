@@ -69,12 +69,17 @@ object AdMobConfig {
 
     /** In-feed ads: one ad after every N items. 0 = no in-feed ads. */
     const val FOLDER_EVERY = 0
-    const val VIDEO_EVERY = 8
-    const val MAX_FEED_ADS = 5
+    /** Videos page: 5 videos (one glass card), small ad, 5 videos, small ad ... */
+    const val VIDEO_EVERY = 5
+    /** In the 2-column grid 6 items keep the rows even (3 full rows), then the ad. */
+    const val VIDEO_GRID_EVERY = 6
+    /** No limit on the number of in-feed ads. */
+    const val UNLIMITED = Int.MAX_VALUE
+    const val MAX_FEED_ADS = UNLIMITED
 
-    /** Inside a folder: 4 videos, small ad, 4 videos, small ad ... */
-    const val FOLDER_VIDEO_EVERY = 4
-    const val FOLDER_VIDEO_MAX_ADS = 20
+    /** Inside a folder: 5 videos, small ad, 5 videos, small ad ... (unlimited) */
+    const val FOLDER_VIDEO_EVERY = 5
+    const val FOLDER_VIDEO_MAX_ADS = UNLIMITED
 }
 
 /** A list row: either a real item or an in-feed ad slot. */
@@ -86,7 +91,7 @@ sealed class FeedEntry<out T> {
 /** Inserts an ad slot after every [every] items (max [maxAds]). */
 fun <T> withAdSlots(items: List<T>, every: Int, maxAds: Int = AdMobConfig.MAX_FEED_ADS): List<FeedEntry<T>> {
     if (!AdMobConfig.ENABLED || every <= 0) return items.map { FeedEntry.Item(it) }
-    val out = ArrayList<FeedEntry<T>>(items.size + maxAds)
+    val out = ArrayList<FeedEntry<T>>(items.size + items.size / every + 1)
     var ads = 0
     items.forEachIndexed { i, item ->
         out.add(FeedEntry.Item(item))
@@ -107,42 +112,108 @@ fun initAdMob(context: Context) {
 
 /** In-feed ad shown between list items. */
 @Composable
-fun InFeedAd(slotKey: String, modifier: Modifier = Modifier, small: Boolean = false) {
+fun InFeedAd(slotKey: String, modifier: Modifier = Modifier, small: Boolean = true) {
     AdMobBanner(
         unitId = if (small) AdMobUnits.LITTLE_ADS_2 else AdMobUnits.BANNER_2,
         size = if (small) AdMobSize.SMALL else AdMobSize.RECTANGLE,
-        modifier = modifier.padding(vertical = 6.dp)
+        modifier = modifier.padding(vertical = 6.dp),
+        cacheKey = slotKey
     )
 }
 
-/** AdMob banner. Takes no space until an ad has loaded, and collapses if loading fails. */
+/** One loaded banner kept alive so scrolling a list does not rebuild (and reload) it every time. */
+private class AdHolder(val view: AdView) {
+    var failed = false
+    var onFailed: (() -> Unit)? = null
+}
+
+/**
+ * Creating an AdView is heavy (it starts a WebView). Lazy lists throw items away when they scroll
+ * out of view, which used to destroy and rebuild the ad each time = stutter + reloads.
+ * Banners that have a [cacheKey] are kept here and simply re-attached.
+ */
+private object AdViewCache {
+    private const val MAX = 16
+    private val map = object : LinkedHashMap<String, AdHolder>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, AdHolder>): Boolean {
+            if (size > MAX) {
+                try { eldest.value.view.destroy() } catch (_: Throwable) { }
+                return true
+            }
+            return false
+        }
+    }
+
+    fun obtain(context: Context, key: String, unitId: String, size: AdMobSize): AdHolder {
+        // Drop banners that belong to an Activity that no longer exists
+        val it = map.entries.iterator()
+        while (it.hasNext()) {
+            val e = it.next()
+            val c = e.value.view.context
+            if (c is Activity && c.isDestroyed) {
+                try { e.value.view.destroy() } catch (_: Throwable) { }
+                it.remove()
+            }
+        }
+        val fullKey = "$key|$unitId|${size.name}"
+        map[fullKey]?.let { return it }
+        lateinit var holder: AdHolder
+        val view = AdView(context).apply {
+            setAdSize(size.adSize)
+            adUnitId = unitId
+            adListener = object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    holder.failed = true
+                    holder.onFailed?.invoke()
+                }
+            }
+            loadAd(AdRequest.Builder().build())
+        }
+        holder = AdHolder(view)
+        map[fullKey] = holder
+        return holder
+    }
+}
+
+/**
+ * AdMob banner. Takes no space until an ad has loaded, and collapses if loading fails.
+ * Give it a [cacheKey] (in lists) so the loaded ad is reused while scrolling.
+ */
 @Composable
 fun AdMobBanner(
     unitId: String,
     modifier: Modifier = Modifier,
     size: AdMobSize = AdMobSize.SMALL,
-    fillWidth: Boolean = true
+    fillWidth: Boolean = true,
+    cacheKey: String? = null
 ) {
     if (!AdMobConfig.ENABLED) return
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var failed by remember(unitId) { mutableStateOf(false) }
-    if (failed) return
-
-    val adView = remember(unitId, size) {
-        AdView(context).apply {
-            setAdSize(size.adSize)
-            adUnitId = unitId
-            adListener = object : AdListener() {
-                override fun onAdFailedToLoad(error: LoadAdError) {
-                    failed = true
+    val holder = remember(unitId, size, cacheKey) {
+        if (cacheKey != null) AdViewCache.obtain(context, cacheKey, unitId, size)
+        else {
+            lateinit var h: AdHolder
+            val v = AdView(context).apply {
+                setAdSize(size.adSize)
+                adUnitId = unitId
+                adListener = object : AdListener() {
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        h.failed = true
+                        h.onFailed?.invoke()
+                    }
                 }
+                loadAd(AdRequest.Builder().build())
             }
-            loadAd(AdRequest.Builder().build())
+            h = AdHolder(v)
+            h
         }
     }
+    var failed by remember(holder) { mutableStateOf(holder.failed) }
+    val adView = holder.view
 
-    DisposableEffect(adView, lifecycleOwner) {
+    DisposableEffect(holder, lifecycleOwner) {
+        holder.onFailed = { failed = true }
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> adView.pause()
@@ -153,15 +224,22 @@ fun AdMobBanner(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            adView.destroy()
+            holder.onFailed = null
+            // Cached banners stay alive for reuse; only one-off banners are destroyed
+            if (cacheKey == null) adView.destroy()
         }
     }
+    if (failed) return
 
     Box(
         modifier = modifier.then(if (fillWidth) Modifier.fillMaxWidth() else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        AndroidView(factory = { adView })
+        AndroidView(factory = {
+            // A cached view may still be attached to its old parent: detach before reuse
+            (adView.parent as? android.view.ViewGroup)?.removeView(adView)
+            adView
+        })
     }
 }
 
