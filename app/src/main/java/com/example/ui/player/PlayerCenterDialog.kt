@@ -78,10 +78,6 @@ fun PlayerSidePanel(
     scrollable: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
-    // Landscape: right half of the screen. Portrait: most of the width.
-    val width = if (panelWidth != Dp.Unspecified) panelWidth
-        else (cfg.screenWidthDp * (if (cfg.screenWidthDp > cfg.screenHeightDp) 0.5f else 0.85f)).dp
     var visible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { visible = true }
@@ -98,53 +94,66 @@ fun PlayerSidePanel(
         onDismissRequest = close,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Box(
+        // Make the dialog window cover the whole screen so the panel is pinned to the real right edge
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.apply {
+                setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                setBackgroundDrawableResource(android.R.color.transparent)
+            }
+        }
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
         ) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = slideInHorizontally(tween(220)) { it + 200 },
-                exit = slideOutHorizontally(tween(200)) { it + 200 },
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(end = 14.dp, top = 8.dp, bottom = 8.dp)
-            ) {
-                Column(
+            // Landscape: half of the screen. Portrait: most of the width.
+            val panelW = if (panelWidth != Dp.Unspecified) panelWidth
+                else maxWidth * (if (maxWidth > maxHeight) 0.5f else 0.85f)
+            Row(modifier = Modifier.fillMaxSize()) {
+                // Pushes the panel to the RIGHT side
+                Spacer(modifier = Modifier.weight(1f))
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = slideInHorizontally(tween(220)) { it + 200 },
+                    exit = slideOutHorizontally(tween(200)) { it + 200 },
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(width)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(
-                            androidx.compose.ui.graphics.Brush.verticalGradient(
-                                listOf(Color(0xF0343434), Color(0xF0181818))
-                            )
-                        )
-                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
-                        // swallow taps so touching the panel does not close it
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                        .padding(end = 14.dp, top = 10.dp, bottom = 10.dp)
                 ) {
-                    // Header: back arrow + title
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
-                            .padding(horizontal = 14.dp, vertical = 14.dp)
-                    ) {
-                        Icon(Icons.Default.ArrowBackIosNew, contentDescription = stringResource(R.string.close), tint = TextPrimary, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Text(title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
                     Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                            .fillMaxHeight()
+                            .width(panelW)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0xF0343434), Color(0xF0181818))
+                                )
+                            )
+                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(24.dp))
+                            // swallow taps so touching the panel does not close it
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                     ) {
-                        content()
+                        // Header: back arrow + title
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { close() }
+                                .padding(horizontal = 14.dp, vertical = 14.dp)
+                        ) {
+                            Icon(Icons.Default.ArrowBackIosNew, contentDescription = stringResource(R.string.close), tint = TextPrimary, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                        ) {
+                            content()
+                        }
                     }
                 }
             }
