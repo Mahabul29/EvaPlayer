@@ -43,6 +43,22 @@ object WifiAuto {
 
     fun isWifiEnabled(ctx: Context): Boolean = try { wifi(ctx).isWifiEnabled } catch (e: Exception) { false }
 
+    /**
+     * Turns Wi-Fi on without leaving the app. Android 10+ forbids apps from doing this silently,
+     * so this only works on Android 9 and older; on newer phones it returns false and the UI
+     * shows the small system Wi-Fi panel on top of the app instead.
+     */
+    @Suppress("DEPRECATION")
+    fun enableWifi(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return false
+        return try {
+            wifi(ctx).isWifiEnabled = true
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     /** True when this phone is already connected to a Wi-Fi network (router or hotspot). */
     fun isOnWifi(ctx: Context): Boolean = try {
         val c = cm(ctx)
