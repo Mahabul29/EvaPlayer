@@ -100,6 +100,13 @@ fun PlayerSidePanel(
             (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.apply {
                 setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                 setBackgroundDrawableResource(android.R.color.transparent)
+                setGravity(android.view.Gravity.END or android.view.Gravity.TOP)
+                addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+                if (android.os.Build.VERSION.SDK_INT >= 28) {
+                    attributes = attributes.apply {
+                        layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
+                }
             }
         }
         androidx.compose.foundation.layout.BoxWithConstraints(
@@ -110,14 +117,13 @@ fun PlayerSidePanel(
             // Landscape: half of the screen. Portrait: most of the width.
             val panelW = if (panelWidth != Dp.Unspecified) panelWidth
                 else maxWidth * (if (maxWidth > maxHeight) 0.5f else 0.85f) // exactly the right half in landscape
-            Row(modifier = Modifier.fillMaxSize()) {
-                // Pushes the panel to the RIGHT side
-                Spacer(modifier = Modifier.weight(1f))
+            Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedVisibility(
                     visible = visible,
                     enter = slideInHorizontally(tween(220)) { it + 200 },
                     exit = slideOutHorizontally(tween(200)) { it + 200 },
-                    modifier = Modifier.fillMaxHeight()
+                    // Pinned to the RIGHT edge of the screen
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
                 ) {
                     Column(
                         modifier = Modifier
