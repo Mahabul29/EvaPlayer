@@ -43,6 +43,12 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.CircularProgressIndicator
+import com.example.data.transfer.Offer
+import com.example.data.transfer.OfferState
+import com.example.data.transfer.WifiAuto
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
@@ -102,6 +108,20 @@ private fun formatTotal(bytes: Long): String {
     return if (mb >= 1024) String.format("%.2f GB", mb / 1024.0) else String.format("%.1f MB", mb)
 }
 
+private fun formatBytes(bytes: Long): String {
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    val gb = mb / 1024.0
+    return when {
+        gb >= 1.0 -> String.format("%.2f GB", gb)
+        mb >= 1.0 -> String.format("%.1f MB", mb)
+        else -> String.format("%.0f KB", kb)
+    }
+}
+
+private val DoneGreen = Color(0xFF00C853)
+private val FailRed = Color(0xFFFF5252)
+
 // ----------------------------------------------------------------------------------------
 // Screen
 // ----------------------------------------------------------------------------------------
@@ -112,78 +132,148 @@ fun FileTransferScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var currentMode by remember { mutableIntStateOf(0) } // 0: home, 1: send, 2: receive
+    // 0: home, 1: pick files to send, 2: connection / transfer session
+    var currentMode by remember { mutableIntStateOf(0) }
 
     val isServerRunning by viewModel.isServerRunning.collectAsState()
-    val serverUrl by viewModel.serverUrl.collectAsState()
-    var showSendInfo by remember { mutableStateOf(false) }
-    var showReceiveInfo by remember { mutableStateOf(false) }
-    var receiveAutoScan by remember { mutableStateOf(false) }
+    val peerUrl by viewModel.peerUrl.collectAsState()
+    val shareStatus by viewModel.shareStatus.collectAsState()
+    val sessionRole by viewModel.sessionRole.collectAsState()
 
-    if (showSendInfo) {
+    var showScanner by remember { mutableStateOf(false) }
+    var showLinkDialog by remember { mutableStateOf(false) }
+    var linkInput by remember { mutableStateOf("") }
+
+    // ---- Permissions + Wi-Fi are asked for from inside the app (no trip to Settings)
+    var afterPerms by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var afterWifi by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var askWifiOn by remember { mutableStateOf(false) }
+
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        val next = afterPerms
+        afterPerms = null
+        if (res.values.all { it }) next?.invoke()
+        else viewModel.showToast("Allow Nearby devices / Location so the phones can connect")
+    }
+    val wifiPanel = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val next = afterWifi
+        afterWifi = null
+        if (WifiAuto.isWifiEnabled(context)) next?.invoke() else viewModel.showToast("Wi-Fi is still off")
+    }
+
+    fun needWifi(next: () -> Unit) {
+        if (WifiAuto.isWifiEnabled(context)) {
+            next()
+            return
+        }
+        if (WifiAuto.enableWifi(context)) {
+            // Android 9 and older: the app turned Wi-Fi on itself, give it a moment to start
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ next() }, 1500)
+            return
+        }
+        afterWifi = next
+        askWifiOn = true
+    }
+
+    fun ensureReady(next: () -> Unit) {
+        val needed = if (android.os.Build.VERSION.SDK_INT >= 33)
+            arrayOf(android.Manifest.permission.NEARBY_WIFI_DEVICES)
+        else arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        val missing = needed.filter {
+            androidx.core.content.ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isEmpty()) {
+            needWifi(next)
+        } else {
+            afterPerms = { needWifi(next) }
+            permLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    if (askWifiOn) {
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showSendInfo = false },
+            onDismissRequest = { askWifiOn = false; afterWifi = null },
             containerColor = DarkSurface,
-            title = { Text("Send files", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text("Turn on Wi-Fi", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("1.  Turn on Wi-Fi", color = TextPrimary, fontSize = 15.sp)
-                    Text("2.  Select the files you want to send", color = TextPrimary, fontSize = 15.sp)
-                    Text("3.  Tap Share (Wi-Fi Transfer) at the bottom", color = TextPrimary, fontSize = 15.sp)
-                }
+                Text(
+                    "Wi-Fi is needed to connect the two phones. Tap Turn on and switch Wi-Fi on in the small panel.",
+                    color = TextSecondary,
+                    fontSize = 14.sp
+                )
             },
             confirmButton = {
-                TextButton(onClick = { showSendInfo = false; currentMode = 1 }) {
-                    Text("Select files", color = GreenAccent, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
                 TextButton(onClick = {
-                    try {
-                        val i = if (android.os.Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI)
-                        else Intent(Settings.ACTION_WIFI_SETTINGS)
-                        context.startActivity(i)
-                    } catch (e: Exception) { }
-                }) { Text("Turn on Wi-Fi", color = TextSecondary) }
-            }
-        )
-    }
-
-    if (showReceiveInfo) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showReceiveInfo = false },
-            containerColor = DarkSurface,
-            title = { Text("Receive files", color = TextPrimary, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("1.  Turn on Hotspot (or join the same Wi-Fi as the sender)", color = TextPrimary, fontSize = 15.sp)
-                    Text("2.  Scan the sender's QR code, or enter the sender's link", color = TextPrimary, fontSize = 15.sp)
-                    TextButton(onClick = {
-                        try {
-                            context.startActivity(
-                                Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings")
-                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            )
-                        } catch (e: Exception) {
-                            try { context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS)) } catch (_: Exception) { }
-                        }
-                    }) { Text("Turn on Hotspot", color = GreenAccent, fontWeight = FontWeight.Bold) }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showReceiveInfo = false; receiveAutoScan = true; currentMode = 2 }) {
-                    Text("Scan QR code", color = GreenAccent, fontWeight = FontWeight.Bold)
-                }
+                    askWifiOn = false
+                    val i = if (android.os.Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI)
+                    else Intent(Settings.ACTION_WIFI_SETTINGS)
+                    try { wifiPanel.launch(i) } catch (e: Exception) { afterWifi = null }
+                }) { Text("Turn on", color = GreenAccent, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showReceiveInfo = false; receiveAutoScan = false; currentMode = 2 }) {
-                    Text("Enter link", color = TextSecondary)
-                }
+                TextButton(onClick = { askWifiOn = false; afterWifi = null }) { Text("Cancel", color = TextSecondary) }
             }
         )
     }
 
-    BackHandler(enabled = currentMode != 0) { currentMode = 0 }
+    if (showScanner) {
+        com.example.ui.components.QrScannerDialog(
+            onResult = { text ->
+                showScanner = false
+                viewModel.connectAsGuest(text)
+                currentMode = 2
+            },
+            onDismiss = { showScanner = false }
+        )
+    }
+
+    if (showLinkDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showLinkDialog = false },
+            containerColor = DarkSurface,
+            title = { Text("Enter link", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                OutlinedTextField(
+                    value = linkInput,
+                    onValueChange = { linkInput = it },
+                    placeholder = { Text("http://192.168.x.x:8080", color = TextSecondary) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        focusedBorderColor = GreenAccent,
+                        unfocusedBorderColor = DividerDark,
+                        cursorColor = GreenAccent
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val link = linkInput.trim()
+                    showLinkDialog = false
+                    if (link.isNotEmpty()) {
+                        ensureReady {
+                            viewModel.connectAsGuest(link)
+                            currentMode = 2
+                        }
+                    }
+                }) { Text("Connect", color = GreenAccent, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLinkDialog = false }) { Text("Cancel", color = TextSecondary) }
+            }
+        )
+    }
+
+    fun goBack() {
+        when {
+            currentMode == 1 && peerUrl != null -> currentMode = 2
+            currentMode != 0 -> currentMode = 0
+            else -> viewModel.navigateBack()
+        }
+    }
+
+    BackHandler(enabled = currentMode != 0) { goBack() }
 
     Column(
         modifier = modifier
@@ -193,56 +283,55 @@ fun FileTransferScreen(
         EvaTopBar(
             title = when (currentMode) {
                 1 -> "Send files"
-                2 -> "Receive files"
+                2 -> if (peerUrl != null) "Transfer" else "Receive files"
                 else -> "File Share"
             },
             canNavigateBack = true,
-            onNavigateBack = {
-                if (currentMode != 0) currentMode = 0 else viewModel.navigateBack()
-            },
+            onNavigateBack = { goBack() },
             showSearchAndSort = false
         )
 
-        // Offline hint
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(DarkSurfaceContainer)
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Default.Wifi, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "No internet needed. Put both phones on the same Wi-Fi or hotspot.",
-                color = TextSecondary,
-                fontSize = 11.sp,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = {
-                try {
-                    context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
-                } catch (e: Exception) { }
-            }) {
-                Text("Wi-Fi", color = GreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-
-        // Wi-Fi / Bluetooth / Location / Nearby-permission cards (only shown while something is missing)
-        com.example.ui.components.ShareReadinessCards()
-
         when (currentMode) {
             0 -> ShareHome(
-                onSend = { if (isServerRunning) currentMode = 1 else showSendInfo = true },
-                onReceive = { showReceiveInfo = true },
-                isSharingActive = isServerRunning
+                onSend = { currentMode = 1 },
+                onReceive = {
+                    currentMode = 2
+                    if (!isServerRunning && shareStatus == null) ensureReady { viewModel.startReceiving() }
+                },
+                sessionActive = isServerRunning || shareStatus != null,
+                onOpenSession = { currentMode = 2 }
             )
-            1 -> if (isServerRunning && serverUrl != null) {
-                SharingActive(viewModel = viewModel, url = serverUrl!!)
-            } else {
-                SendPicker(viewModel = viewModel)
+            1 -> SendPicker(
+                viewModel = viewModel,
+                connected = peerUrl != null,
+                onSend = { items ->
+                    when {
+                        peerUrl != null -> {
+                            viewModel.sendFiles(items)
+                            currentMode = 2
+                        }
+                        sessionRole == 1 -> {
+                            viewModel.showToast("Wait until the other phone is connected")
+                            currentMode = 2
+                        }
+                        else -> {
+                            viewModel.setPendingSend(items)
+                            ensureReady { showScanner = true }
+                        }
+                    }
+                },
+                onEnterLink = { items ->
+                    viewModel.setPendingSend(items)
+                    linkInput = ""
+                    showLinkDialog = true
+                }
+            )
+            2 -> when {
+                peerUrl != null -> TransferSession(viewModel = viewModel, onSendMore = { currentMode = 1 })
+                shareStatus != null -> ConnectingView(status = shareStatus ?: "", onCancel = { viewModel.stopSharing() })
+                isServerRunning && sessionRole == 1 -> HostWaiting(viewModel = viewModel)
+                else -> IdleReceive(onStart = { ensureReady { viewModel.startReceiving() } })
             }
-            2 -> ReceiveMode(viewModel = viewModel, autoScan = receiveAutoScan)
         }
     }
 }
@@ -252,7 +341,7 @@ fun FileTransferScreen(
 // ----------------------------------------------------------------------------------------
 
 @Composable
-private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, isSharingActive: Boolean) {
+private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, sessionActive: Boolean, onOpenSession: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -266,18 +355,15 @@ private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, isSharingActive
             ModeTile("Send", "Videos, music or any file", Icons.Default.CallMade, GreenAccent, Modifier.weight(1f), onSend)
             ModeTile("Receive", "From another phone", Icons.Default.CallReceived, Color(0xFF00C853), Modifier.weight(1f), onReceive)
         }
-        if (isSharingActive) {
+        if (sessionActive) {
             Spacer(Modifier.height(16.dp))
-            Text(
-                "Wi-Fi sharing is active. Tap Send to see the link.",
-                color = GreenAccent,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center
-            )
+            TextButton(onClick = onOpenSession) {
+                Text("A transfer is active. Tap to open it.", color = GreenAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            "Pick files from your library or storage, then send them with Wi-Fi Transfer. Works without internet.",
+            "Receive turns on a hotspot from the app. Send: pick files, then scan the code on the other phone. Both phones can send files. Works without internet.",
             color = TextSecondary,
             fontSize = 12.sp,
             textAlign = TextAlign.Center
@@ -331,7 +417,12 @@ private fun ModeTile(
 // ----------------------------------------------------------------------------------------
 
 @Composable
-private fun SendPicker(viewModel: MainViewModel) {
+private fun SendPicker(
+    viewModel: MainViewModel,
+    connected: Boolean,
+    onSend: (List<ShareItem>) -> Unit,
+    onEnterLink: (List<ShareItem>) -> Unit
+) {
     val context = LocalContext.current
     val allVideos by viewModel.allVideosRaw.collectAsState()
     val allAudios by viewModel.allAudiosRaw.collectAsState()
@@ -350,46 +441,6 @@ private fun SendPicker(viewModel: MainViewModel) {
         0 -> videoItems
         1 -> audioItems
         else -> picked
-    }
-
-    // ---- Auto Wi-Fi: ask permission / ask to turn Wi-Fi on, then start hotspot sharing
-    var askWifiOn by remember { mutableStateOf(false) }
-    fun startAuto() {
-        if (!com.example.data.transfer.WifiAuto.isWifiEnabled(context)) askWifiOn = true
-        else viewModel.startHotspotSharing(selectedItems)
-    }
-    val wifiPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        if (res.values.all { it }) startAuto()
-        else viewModel.showToast("Allow Nearby devices / Location to create the hotspot")
-    }
-    fun beginSharing() {
-        if (com.example.data.transfer.WifiAuto.isOnWifi(context)) {
-            viewModel.startSharing(selectedItems)   // already on a shared network
-            return
-        }
-        val needed = if (android.os.Build.VERSION.SDK_INT >= 33)
-            arrayOf(android.Manifest.permission.NEARBY_WIFI_DEVICES)
-        else arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION)
-        val missing = needed.filter {
-            androidx.core.content.ContextCompat.checkSelfPermission(context, it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isEmpty()) startAuto() else wifiPerms.launch(missing.toTypedArray())
-    }
-    if (askWifiOn) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { askWifiOn = false },
-            title = { Text("Turn on Wi-Fi") },
-            text = { Text("Wi-Fi is off. Turn it on, come back, and tap Wi-Fi again. The hotspot starts automatically.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    askWifiOn = false
-                    val i = if (android.os.Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI)
-                    else Intent(Settings.ACTION_WIFI_SETTINGS)
-                    try { context.startActivity(i) } catch (e: Exception) { /* ignore */ }
-                }) { Text("Turn on") }
-            },
-            dismissButton = { TextButton(onClick = { askWifiOn = false }) { Text("Cancel") } }
-        )
     }
 
     // System file picker: multi-select any files from storage
@@ -510,15 +561,23 @@ private fun SendPicker(viewModel: MainViewModel) {
             )
             Spacer(Modifier.height(8.dp))
             Button(
-                onClick = { beginSharing() },
+                onClick = { onSend(selectedItems) },
                 enabled = selectedItems.isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color.White),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Icon(Icons.Default.Wifi, null, modifier = Modifier.size(20.dp))
+                Icon(Icons.Default.CallMade, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Wi-Fi Transfer", fontSize = 15.sp, maxLines = 1, fontWeight = FontWeight.Bold)
+                Text(if (connected) "Send to connected phone" else "Send", fontSize = 15.sp, maxLines = 1, fontWeight = FontWeight.Bold)
+            }
+            if (!connected && selectedItems.isNotEmpty()) {
+                TextButton(
+                    onClick = { onEnterLink(selectedItems) },
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                ) {
+                    Text("Enter link instead", color = TextSecondary, fontSize = 12.sp)
+                }
             }
         }
     }
@@ -572,16 +631,16 @@ private fun ShareItemRow(item: ShareItem, selected: Boolean, onToggle: () -> Uni
 }
 
 // ----------------------------------------------------------------------------------------
-// Send: Wi-Fi link active
+// Receive: waiting for the other phone (this phone runs the hotspot)
 // ----------------------------------------------------------------------------------------
 
 @Composable
-private fun SharingActive(viewModel: MainViewModel, url: String) {
-    val context = LocalContext.current
-    val served by viewModel.servedItems.collectAsState()
+private fun HostWaiting(viewModel: MainViewModel) {
+    val url by viewModel.serverUrl.collectAsState()
     val qrPayload by viewModel.qrPayload.collectAsState()
     val hotspotName by viewModel.hotspotName.collectAsState()
-    val qrBitmap = remember(url, qrPayload) { QrCodeGenerator.generateQrBitmap(qrPayload ?: url, size = 400) }
+    val hotspotPass by viewModel.hotspotPass.collectAsState()
+    val qrBitmap = remember(url, qrPayload) { QrCodeGenerator.generateQrBitmap(qrPayload ?: url ?: "", size = 400) }
 
     LazyColumn(
         modifier = Modifier
@@ -590,10 +649,9 @@ private fun SharingActive(viewModel: MainViewModel, url: String) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         item {
-            Text("Sharing active", color = GreenAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Ready to receive", color = GreenAccent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (hotspotName != null) "Hotspot \"$hotspotName\" is on. On the other phone open Receive → Scan QR Code. It joins automatically."
-                else "Scan the QR or open this link in any browser on the same Wi-Fi / hotspot:",
+                "On the other phone open File Share, tap Send, pick the files and tap Send, then scan this code. It joins by itself.",
                 color = TextSecondary,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
@@ -606,244 +664,330 @@ private fun SharingActive(viewModel: MainViewModel, url: String) {
                         .background(Color.White)
                         .padding(12.dp)
                 ) {
-                    Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR Code", modifier = Modifier.size(200.dp))
+                    Image(bitmap = qrBitmap.asImageBitmap(), contentDescription = "QR Code", modifier = Modifier.size(220.dp))
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Text(url, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = { viewModel.stopSharing() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5252), contentColor = Color.White)
+            if (hotspotName != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(DarkSurface)
+                        .padding(14.dp)
                 ) {
-                    Icon(Icons.Default.Stop, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Stop sharing")
+                    Text("Hotspot", color = TextSecondary, fontSize = 11.sp)
+                    Text(hotspotName ?: "", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    if (!hotspotPass.isNullOrEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("Password", color = TextSecondary, fontSize = 11.sp)
+                        Text(hotspotPass ?: "", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
                 }
-                Button(
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, "Download my files from EvaPlayer: $url")
-                        }
-                        context.startActivity(Intent.createChooser(intent, "Share link"))
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = DarkSurfaceContainer)
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null, tint = GreenAccent)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Share link", color = GreenAccent)
-                }
+                Spacer(Modifier.height(12.dp))
             }
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "Shared files (${served.size})",
-                color = TextPrimary,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        items(served, key = { it.key }) { item ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 4.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(DarkSurface)
-                    .padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
+            if (url != null) {
+                Text(url ?: "", color = TextSecondary, fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+            }
+            Text("Waiting for the other phone…", color = GreenAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(16.dp))
+            Button(
+                onClick = { viewModel.stopSharing() },
+                colors = ButtonDefaults.buttonColors(containerColor = FailRed, contentColor = Color.White)
             ) {
-                Text(item.name, color = TextPrimary, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.width(8.dp))
-                Text(item.sizeFormatted, color = TextSecondary, fontSize = 12.sp)
+                Icon(Icons.Default.Stop, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text("Stop")
             }
         }
     }
 }
 
-// ----------------------------------------------------------------------------------------
-// Receive
-// ----------------------------------------------------------------------------------------
-
 @Composable
-private fun ReceiveMode(viewModel: MainViewModel, autoScan: Boolean = false) {
-    val clientFiles by viewModel.clientRemoteFiles.collectAsState()
-    val isConnecting by viewModel.isClientConnecting.collectAsState()
-    var receiverUrlInput by remember { mutableStateOf("") }
-    var showScanner by remember { mutableStateOf(autoScan) }
-
-    if (showScanner) {
-        com.example.ui.components.QrScannerDialog(
-            onResult = { text ->
-                showScanner = false
-                val link = text.trim()
-                if (com.example.data.transfer.WifiAuto.isJoinPayload(link)) {
-                    receiverUrlInput = com.example.data.transfer.WifiAuto.parsePayload(link)?.url ?: ""
-                    viewModel.joinFromQr(link)   // join sender's hotspot + fetch files automatically
-                } else if (link.startsWith("http://") || link.startsWith("https://")) {
-                    receiverUrlInput = link
-                    viewModel.connectToSender(link)   // auto-connect, no manual IP typing
-                }
-            },
-            onDismiss = { showScanner = false }
-        )
-    }
-
-    fun formattedUrl(): String =
-        if (!receiverUrlInput.startsWith("http://") && !receiverUrlInput.startsWith("https://")) "http://${receiverUrlInput.trim()}"
-        else receiverUrlInput.trim()
-
+private fun ConnectingView(status: String, onCancel: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("Enter sender link or IP", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        CircularProgressIndicator(color = GreenAccent)
+        Spacer(Modifier.height(20.dp))
+        Text(status, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
         Text(
-            "e.g. http://192.168.1.15:8080",
+            "If Android asks to connect to the other phone's Wi-Fi, tap Connect.",
             color = TextSecondary,
             fontSize = 12.sp,
-            modifier = Modifier.padding(top = 2.dp, bottom = 10.dp)
+            textAlign = TextAlign.Center
         )
+        Spacer(Modifier.height(20.dp))
+        TextButton(onClick = onCancel) { Text("Cancel", color = TextSecondary) }
+    }
+}
 
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = receiverUrlInput,
-                onValueChange = { receiverUrlInput = it },
-                placeholder = { Text("http://192.168.x.x:8080", color = TextSecondary) },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    focusedBorderColor = GreenAccent,
-                    unfocusedBorderColor = DividerDark,
-                    cursorColor = GreenAccent
-                ),
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = { if (receiverUrlInput.isNotBlank()) viewModel.connectToSender(formattedUrl()) },
-                colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color.White),
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text("Connect", fontWeight = FontWeight.Bold)
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = { showScanner = true },
-            shape = RoundedCornerShape(8.dp),
-            modifier = Modifier.fillMaxWidth()
+@Composable
+private fun IdleReceive(onStart: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text("Receive files", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "Turns on a hotspot from the app and shows a code for the other phone to scan.",
+            color = TextSecondary,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = onStart,
+            colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color.White),
+            shape = RoundedCornerShape(12.dp)
         ) {
-            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = GreenAccent)
+            Icon(Icons.Default.CallReceived, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.scan_qr), color = GreenAccent, fontWeight = FontWeight.SemiBold)
+            Text("Start receiving", fontWeight = FontWeight.Bold)
         }
+    }
+}
 
-        Spacer(Modifier.height(16.dp))
+// ----------------------------------------------------------------------------------------
+// Connected: both phones can send and receive
+// ----------------------------------------------------------------------------------------
 
-        if (isConnecting) {
-            Text("Connecting to sender...", color = GreenAccent, fontSize = 13.sp)
-        }
+@Composable
+private fun TransferSession(viewModel: MainViewModel, onSendMore: () -> Unit) {
+    val offers by viewModel.offers.collectAsState()
+    val received by viewModel.clientRemoteFiles.collectAsState()
+    val peer by viewModel.peerUrl.collectAsState()
 
-        if (clientFiles.isNotEmpty()) {
-            Row(
+    val sentCount = offers.count { it.state == OfferState.DONE }
+    val gotCount = received.count { it.isCompleted }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(DarkSurface)
+                    .padding(14.dp)
             ) {
-                Text(
-                    "Files available (${clientFiles.size})",
-                    color = TextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                TextButton(onClick = {
-                    clientFiles.filter { !it.isCompleted && it.progress == 0f }
-                        .forEach { viewModel.downloadRemoteFile(formattedUrl(), it) }
-                }) {
-                    Text("Download all", color = GreenAccent, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(DoneGreen)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Connected", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Sent $sentCount • Received $gotCount", color = TextSecondary, fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { viewModel.stopSharing() }) {
+                        Text("Disconnect", color = FailRed, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Button(
+                    onClick = onSendMore,
+                    colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color.White),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(46.dp)
+                ) {
+                    Icon(Icons.Default.CallMade, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Send files", fontWeight = FontWeight.Bold)
                 }
             }
+        }
 
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(clientFiles, key = { it.id }) { item ->
-                    RemoteFileCard(
-                        item = item,
-                        onDownloadClick = { viewModel.downloadRemoteFile(formattedUrl(), item) }
-                    )
-                    Spacer(Modifier.height(8.dp))
+        item {
+            Text("Sending (${offers.size})", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
+        if (offers.isEmpty()) {
+            item { Text("Tap Send files to send something to the other phone.", color = TextSecondary, fontSize = 12.sp) }
+        }
+        items(offers, key = { "o${it.id}" }) { offer ->
+            OfferCard(offer = offer, onSendAgain = { viewModel.sendAgain(offer.id) })
+        }
+
+        item {
+            Text("Received (${received.size})", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+        }
+        if (received.isEmpty()) {
+            item { Text("Files the other phone sends appear here and save automatically.", color = TextSecondary, fontSize = 12.sp) }
+        }
+        items(received, key = { "r${it.id}" }) { file ->
+            ReceivedCard(
+                item = file,
+                onRetry = { val base = peer; if (base != null) viewModel.downloadRemoteFile(base, file) }
+            )
+        }
+    }
+}
+
+/** Rounded progress bar. [progress] = null shows the moving "waiting" bar. */
+@Composable
+private fun TransferBar(progress: Float?, color: Color) {
+    val barModifier = Modifier
+        .fillMaxWidth()
+        .height(8.dp)
+        .clip(RoundedCornerShape(4.dp))
+    if (progress == null) {
+        LinearProgressIndicator(color = color, trackColor = DarkSurfaceContainer, modifier = barModifier)
+    } else {
+        LinearProgressIndicator(progress = { progress }, color = color, trackColor = DarkSurfaceContainer, modifier = barModifier)
+    }
+}
+
+@Composable
+private fun OfferCard(offer: Offer, onSendAgain: () -> Unit) {
+    val color = when (offer.state) {
+        OfferState.DONE -> DoneGreen
+        OfferState.FAILED -> FailRed
+        else -> GreenAccent
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(DarkSurface)
+            .padding(14.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(offer.item.name, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(offer.item.sizeFormatted, color = TextSecondary, fontSize = 12.sp)
+            }
+            if (offer.state == OfferState.DONE || offer.state == OfferState.FAILED) {
+                OutlinedButton(
+                    onClick = onSendAgain,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = GreenAccent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Send again", color = GreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        when (offer.state) {
+            OfferState.WAITING -> {
+                TransferBar(progress = null, color = color)
+                Spacer(Modifier.height(4.dp))
+                Text("Waiting for the other phone…", color = TextSecondary, fontSize = 11.sp)
+            }
+            OfferState.SENDING -> {
+                TransferBar(progress = offer.progress, color = color)
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        "${(offer.progress * 100).toInt()}% • ${formatBytes(offer.sentBytes)} / ${offer.item.sizeFormatted}",
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                    Text(String.format("%.1f MB/s", offer.speedBps / (1024 * 1024)), color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            OfferState.DONE -> {
+                TransferBar(progress = 1f, color = color)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Sent", color = DoneGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            OfferState.FAILED -> {
+                TransferBar(progress = offer.progress, color = color)
+                Spacer(Modifier.height(4.dp))
+                Text("Stopped. Tap Send again to retry.", color = FailRed, fontSize = 11.sp)
             }
         }
     }
 }
 
 @Composable
-private fun RemoteFileCard(
-    item: RemoteFileItem,
-    onDownloadClick: () -> Unit
-) {
+private fun ReceivedCard(item: RemoteFileItem, onRetry: () -> Unit) {
+    val color = when {
+        item.isCompleted -> DoneGreen
+        item.isFailed -> FailRed
+        else -> GreenAccent
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(DarkSurface)
-            .padding(16.dp)
+            .padding(14.dp)
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.title,
-                    color = TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = "${String.format("%.1f MB", item.sizeBytes / (1024.0 * 1024.0))} • ${item.format.uppercase()}",
-                    color = TextSecondary,
-                    fontSize = 12.sp
-                )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${formatBytes(item.sizeBytes)} • ${item.format.uppercase()}", color = TextSecondary, fontSize = 12.sp)
             }
-
-            if (item.isCompleted) {
-                Text("Received", color = GreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            } else if (item.isFailed) {
-                TextButton(onClick = onDownloadClick) { Text("Retry", color = Color(0xFFFF5252), fontSize = 12.sp) }
-            } else {
-                Button(
-                    onClick = onDownloadClick,
-                    colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color.White),
-                    shape = RoundedCornerShape(6.dp),
+            if (item.isFailed) {
+                OutlinedButton(
+                    onClick = onRetry,
+                    shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = FailRed, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Download", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Retry", color = FailRed, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
-
-        if (item.progress > 0f && !item.isCompleted) {
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { item.progress },
-                color = GreenAccent,
-                trackColor = DarkSurfaceContainer,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${(item.progress * 100).toInt()}%", color = TextSecondary, fontSize = 11.sp)
-                Text(item.speed, color = GreenAccent, fontSize = 11.sp)
+        Spacer(Modifier.height(10.dp))
+        when {
+            item.isCompleted -> {
+                TransferBar(progress = 1f, color = color)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Received • saved in Movies/EvaPlayer/Received", color = DoneGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            item.isFailed -> {
+                TransferBar(progress = item.progress, color = color)
+                Spacer(Modifier.height(4.dp))
+                Text("Failed", color = FailRed, fontSize = 11.sp)
+            }
+            item.queued || item.progress <= 0f -> {
+                TransferBar(progress = null, color = color)
+                Spacer(Modifier.height(4.dp))
+                Text(item.speed.ifEmpty { "Waiting…" }, color = TextSecondary, fontSize = 11.sp)
+            }
+            else -> {
+                TransferBar(progress = item.progress, color = color)
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        "${(item.progress * 100).toInt()}% • ${formatBytes(item.receivedBytes)} / ${formatBytes(item.sizeBytes)}",
+                        color = TextSecondary,
+                        fontSize = 11.sp
+                    )
+                    Text(item.speed, color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
