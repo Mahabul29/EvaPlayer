@@ -20,6 +20,7 @@ import com.example.data.model.PlayerSettings
 import com.example.data.model.StreamItem
 import com.example.data.model.VideoItem
 import com.example.data.transfer.LocalTransferServer
+import com.example.data.transfer.Offer
 import com.example.data.transfer.RemoteFileItem
 import com.example.data.transfer.ShareItem
 import com.example.data.transfer.ShareKind
@@ -35,6 +36,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.io.File
@@ -263,6 +266,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _isClientConnecting = MutableStateFlow(false)
     val isClientConnecting: StateFlow<Boolean> = _isClientConnecting.asStateFlow()
+
+    // ---- two-way transfer session (host = tapped Receive, guest = tapped Send)
+    /** What this phone offers to the other phone, with live send progress. */
+    val offers: StateFlow<List<Offer>> get() = transferServer.offers
+
+    private val _peerUrl = MutableStateFlow<String?>(null)
+    /** Address of the other phone's server once the two phones are connected. */
+    val peerUrl: StateFlow<String?> = _peerUrl.asStateFlow()
+
+    private val _hotspotPass = MutableStateFlow<String?>(null)
+    val hotspotPass: StateFlow<String?> = _hotspotPass.asStateFlow()
+
+    private val _shareStatus = MutableStateFlow<String?>(null)
+    /** Short status text while starting the hotspot / joining the other phone. */
+    val shareStatus: StateFlow<String?> = _shareStatus.asStateFlow()
+
+    private val _sessionRole = MutableStateFlow(0) // 0 none, 1 host (Receive), 2 guest (Send)
+    val sessionRole: StateFlow<Int> = _sessionRole.asStateFlow()
+
+    private var pendingSend: List<ShareItem> = emptyList()
+    private var peerBase: String? = null
+    private var pollJob: Job? = null
+    private val downloadLock = kotlinx.coroutines.sync.Mutex()
 
     // Music Player State (Mini player / Full sheet)
     private val _currentAudio = MutableStateFlow<AudioItem?>(null)
@@ -1005,130 +1031,247 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startSharing(items: List<ShareItem>) {
-        viewModelScope.launch {
-            if (items.isEmpty()) {
-                showToast("Please select at least one file")
-                return@launch
-            }
-            try {
-                val url = transferServer.startServer(port = 8080, items = items)
-                _servedItems.value = items
-                _serverUrl.value = url
-                _isServerRunning.value = true
-            } catch (e: Exception) {
-                showToast("Could not start sharing. Check Wi-Fi / hotspot and try again.")
-            }
-        }
-    }
+    // ------------------------------------------------------------------------------------
+    // Two-way file share
+    //   Receive  -> this phone is the HOST: the app starts a hotspot and shows a QR code.
+    //   Send     -> this phone is the GUEST: pick files, scan the host's QR, the app joins.
+    // Once connected BOTH phones can send files to each other.
+    // ------------------------------------------------------------------------------------
 
-    /** Starts a hotspot automatically, serves the files on it and builds the one-scan QR. */
-    fun startHotspotSharing(items: List<ShareItem>) {
-        if (items.isEmpty()) {
-            showToast("Please select at least one file")
-            return
-        }
+    /** HOST: start the hotspot from inside the app (no trip to Settings) and wait for the other phone. */
+    fun startReceiving() {
+        if (_isServerRunning.value || _shareStatus.value != null) return
         val app = getApplication<Application>()
+        _shareStatus.value = "Starting hotspot\u2026"
+        transferServer.onPeerHello = { host, port -> onPeerConnected("http://$host:$port") }
         WifiAuto.startHotspot(
             app,
             onReady = { ssid, pass ->
                 viewModelScope.launch {
                     try {
-                        val base = transferServer.startServer(port = 8080, items = items)
+                        val base = transferServer.startServer(port = 8080)
                         val port = base.substringAfterLast(':')
                         val ip = WifiAuto.hotspotIp()
                         val url = if (ip != null) "http://$ip:$port" else base
-                        _servedItems.value = items
                         _serverUrl.value = url
                         _hotspotName.value = ssid
+                        _hotspotPass.value = pass
                         _qrPayload.value = WifiAuto.buildPayload(ssid, pass, url)
                         _isServerRunning.value = true
+                        _sessionRole.value = 1
+                        _shareStatus.value = null
                     } catch (e: Exception) {
                         WifiAuto.stopHotspot()
-                        showToast("Could not start sharing. Try again.")
+                        _shareStatus.value = null
+                        showToast("Could not start. Try again.")
                     }
                 }
             },
-            onFail = { msg -> showToast(msg) }
+            onFail = { msg -> receiveOnExistingWifi(msg) }
         )
     }
 
-    /** Receiver: join the sender's hotspot from a scanned QR, then list its files. */
-    fun joinFromQr(text: String) {
-        val info = WifiAuto.parsePayload(text)
-        if (info == null) {
-            showToast("This QR code is not valid")
+    /** Hotspot could not start: if this phone is already on a Wi-Fi network, share on that one instead. */
+    private fun receiveOnExistingWifi(failMessage: String) {
+        val app = getApplication<Application>()
+        if (!WifiAuto.isOnWifi(app)) {
+            _shareStatus.value = null
+            showToast(failMessage)
             return
         }
-        _isClientConnecting.value = true
-        showToast("Joining ${info.ssid}…")
-        WifiAuto.connect(
-            getApplication<Application>(), info.ssid, info.pass,
-            onConnected = {
-                _isClientConnecting.value = false
-                connectToSender(info.url)
-            },
-            onFail = { msg ->
-                _isClientConnecting.value = false
-                showToast(msg)
+        viewModelScope.launch {
+            try {
+                val url = transferServer.startServer(port = 8080)
+                _serverUrl.value = url
+                _hotspotName.value = null
+                _hotspotPass.value = null
+                _qrPayload.value = url
+                _isServerRunning.value = true
+                _sessionRole.value = 1
+            } catch (e: Exception) {
+                showToast("Could not start. Try again.")
+            } finally {
+                _shareStatus.value = null
             }
-        )
+        }
+    }
+
+    /** Remember the files chosen before the other phone is connected; they are sent right after joining. */
+    fun setPendingSend(items: List<ShareItem>) {
+        pendingSend = items
+    }
+
+    /** GUEST: join from a scanned QR (hotspot payload) or a plain http link. */
+    fun connectAsGuest(text: String) {
+        val t = text.trim()
+        val app = getApplication<Application>()
+        if (WifiAuto.isJoinPayload(t)) {
+            val info = WifiAuto.parsePayload(t)
+            if (info == null) {
+                showToast("This QR code is not valid")
+                return
+            }
+            _shareStatus.value = "Joining ${info.ssid}\u2026"
+            WifiAuto.connect(
+                app, info.ssid, info.pass,
+                onConnected = { beginGuestSession(info.url) },
+                onFail = { msg ->
+                    _shareStatus.value = null
+                    showToast(msg)
+                }
+            )
+        } else {
+            val url = when {
+                t.startsWith("http://") || t.startsWith("https://") -> t
+                t.isNotEmpty() -> "http://$t"
+                else -> ""
+            }
+            if (url.isEmpty()) {
+                showToast("This QR code is not valid")
+                return
+            }
+            _shareStatus.value = "Connecting\u2026"
+            beginGuestSession(url)
+        }
+    }
+
+    private fun beginGuestSession(hostUrl: String) {
+        viewModelScope.launch {
+            _shareStatus.value = "Connecting\u2026"
+            try {
+                val base = transferServer.startServer(port = 8080)
+                val myPort = base.substringAfterLast(':').toIntOrNull() ?: 8080
+                var ok = false
+                var tries = 0
+                while (!ok && tries < 5) {
+                    ok = transferClient.hello(hostUrl, myPort)
+                    if (!ok) delay(1000)
+                    tries++
+                }
+                if (!ok) {
+                    transferServer.stopServer()
+                    WifiAuto.disconnect(getApplication<Application>())
+                    _shareStatus.value = null
+                    showToast("Could not reach the other phone. Try again.")
+                    return@launch
+                }
+                _serverUrl.value = base
+                _isServerRunning.value = true
+                _sessionRole.value = 2
+                if (pendingSend.isNotEmpty()) {
+                    transferServer.submit(pendingSend)
+                    pendingSend = emptyList()
+                    setShareSelection(emptySet())
+                }
+                onPeerConnected(hostUrl)
+            } catch (e: Exception) {
+                WifiAuto.disconnect(getApplication<Application>())
+                showToast("Could not connect. Try again.")
+            } finally {
+                _shareStatus.value = null
+            }
+        }
+    }
+
+    private fun onPeerConnected(url: String) {
+        viewModelScope.launch {
+            if (peerBase == url) return@launch
+            peerBase = url
+            _peerUrl.value = url
+            showToast("Connected")
+            startPolling(url)
+        }
+    }
+
+    /** Looks at the other phone's file list every 2 s and receives anything new automatically. */
+    private fun startPolling(base: String) {
+        pollJob?.cancel()
+        pollJob = viewModelScope.launch {
+            var fails = 0
+            while (true) {
+                try {
+                    val remote = transferClient.fetchRemoteFiles(base)
+                    fails = 0
+                    val known = _clientRemoteFiles.value.map { it.id }.toSet()
+                    val fresh = remote.filter { it.id !in known }
+                    if (fresh.isNotEmpty()) {
+                        _clientRemoteFiles.update { it + fresh.map { f -> f.copy(queued = true, speed = "Waiting\u2026") } }
+                        fresh.forEach { downloadRemoteFile(base, it) }
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    fails++
+                    if (fails >= 6) {
+                        showToast("The other phone disconnected")
+                        peerBase = null
+                        _peerUrl.value = null
+                        if (_sessionRole.value == 2) stopSharing()
+                        break
+                    }
+                }
+                delay(2000)
+            }
+        }
+    }
+
+    /** Offer files to the other phone (either phone can do this). Files already offered are sent again. */
+    fun sendFiles(items: List<ShareItem>) {
+        if (items.isEmpty()) {
+            showToast("Please select at least one file")
+            return
+        }
+        transferServer.submit(items)
+        setShareSelection(emptySet())
+    }
+
+    fun sendAgain(offerId: Int) {
+        transferServer.resend(offerId)
     }
 
     fun stopSharing() {
+        pollJob?.cancel()
+        pollJob = null
+        peerBase = null
+        pendingSend = emptyList()
         WifiAuto.stopHotspot()
+        WifiAuto.disconnect(getApplication<Application>())
+        transferServer.stopServer()
+        transferServer.clearOffers()
+        transferServer.onPeerHello = null
+        _clientRemoteFiles.value = emptyList()
+        _peerUrl.value = null
         _qrPayload.value = null
         _hotspotName.value = null
-        transferServer.stopServer()
-        _servedItems.value = emptyList()
+        _hotspotPass.value = null
         _serverUrl.value = null
         _isServerRunning.value = false
+        _sessionRole.value = 0
+        _shareStatus.value = null
     }
 
-    fun connectToSender(url: String) {
-        viewModelScope.launch {
-            _isClientConnecting.value = true
-            try {
-                val list = transferClient.fetchRemoteFiles(url)
-                _clientRemoteFiles.value = list
-                showToast("Found ${list.size} files")
-            } catch (e: Exception) {
-                showToast("Connection failed. Ensure both devices are on same Wi-Fi.")
-            } finally {
-                _isClientConnecting.value = false
-            }
-        }
+    private fun updateRemote(id: Int, change: (RemoteFileItem) -> RemoteFileItem) {
+        _clientRemoteFiles.update { list -> list.map { if (it.id == id) change(it) else it } }
     }
 
+    /** Receives one file. Files are received one at a time; the rest show "Waiting". */
     fun downloadRemoteFile(baseUrl: String, item: RemoteFileItem) {
         viewModelScope.launch {
-            val updated = _clientRemoteFiles.value.toMutableList()
-            val idx = updated.indexOfFirst { it.id == item.id }
-            if (idx != -1) {
-                updated[idx] = item.copy(progress = 0.05f, speed = "Starting...")
-                _clientRemoteFiles.value = updated
-            }
-
-            val file = transferClient.downloadFile(baseUrl, item) { prog, speed ->
-                val list = _clientRemoteFiles.value.toMutableList()
-                val i = list.indexOfFirst { it.id == item.id }
-                if (i != -1) {
-                    list[i] = list[i].copy(progress = prog, speed = speed)
-                    _clientRemoteFiles.value = list
+            updateRemote(item.id) { it.copy(queued = true, isFailed = false, isCompleted = false, progress = 0f, speed = "Waiting\u2026") }
+            downloadLock.lock()
+            try {
+                updateRemote(item.id) { it.copy(queued = false, progress = 0.01f, speed = "Starting\u2026") }
+                val file = transferClient.downloadFile(baseUrl, item) { prog, speed, bytes ->
+                    updateRemote(item.id) { it.copy(progress = prog.coerceAtLeast(0.01f), speed = speed, receivedBytes = bytes) }
                 }
-            }
-
-            val finishList = _clientRemoteFiles.value.toMutableList()
-            val i = finishList.indexOfFirst { it.id == item.id }
-            if (i != -1) {
                 if (file != null && file.exists()) {
-                    finishList[i] = finishList[i].copy(progress = 1f, speed = "Saved", isCompleted = true)
-                    showToast("Downloaded to Movies/EvaPlayer/Received")
+                    updateRemote(item.id) { it.copy(progress = 1f, speed = "Saved", receivedBytes = it.sizeBytes, isCompleted = true) }
                     refreshMedia()
                 } else {
-                    finishList[i] = finishList[i].copy(isFailed = true, speed = "Failed")
+                    updateRemote(item.id) { it.copy(isFailed = true, speed = "Failed") }
                 }
-                _clientRemoteFiles.value = finishList
+            } finally {
+                downloadLock.unlock()
             }
         }
     }
