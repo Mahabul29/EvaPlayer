@@ -46,6 +46,19 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Brush
 import com.example.data.transfer.Offer
 import com.example.data.transfer.OfferState
 import com.example.data.transfer.WifiAuto
@@ -268,6 +281,11 @@ fun FileTransferScreen(
     fun goBack() {
         when {
             currentMode == 1 && peerUrl != null -> currentMode = 2
+            // Leaving the Receive page (hotspot / QR / waiting) switches everything off by itself
+            currentMode == 2 && peerUrl == null -> {
+                viewModel.stopSharing()
+                currentMode = 0
+            }
             currentMode != 0 -> currentMode = 0
             else -> viewModel.navigateBack()
         }
@@ -363,7 +381,7 @@ private fun ShareHome(onSend: () -> Unit, onReceive: () -> Unit, sessionActive: 
         }
         Spacer(Modifier.height(24.dp))
         Text(
-            "Receive turns on a hotspot from the app. Send: pick files, then scan the code on the other phone. Both phones can send files. Works without internet.",
+            "Receive turns on Wi-Fi and shows a QR code. Send: pick files, tap Next, then scan the code on the other phone. Works without internet.",
             color = TextSecondary,
             fontSize = 12.sp,
             textAlign = TextAlign.Center
@@ -429,13 +447,31 @@ private fun SendPicker(
     val picked by viewModel.pickedShareItems.collectAsState()
     val selectedKeys by viewModel.selectedShareKeys.collectAsState()
 
-    var tab by remember { mutableIntStateOf(0) } // 0 videos, 1 audio, 2 storage files
+    var tab by remember { mutableIntStateOf(0) } // 0 videos, 1 audio, 2 storage files, 3 contacts
+
+    val contacts by viewModel.contacts.collectAsState()
+    val selectedContactIds by viewModel.selectedContactIds.collectAsState()
+    var contactsAllowed by remember {
+        mutableStateOf(
+            androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_CONTACTS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val contactsPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        contactsAllowed = granted
+        if (granted) viewModel.loadContacts()
+        else viewModel.showToast("Allow Contacts to send contacts")
+    }
+    LaunchedEffect(tab, contactsAllowed) {
+        if (tab == 3 && contactsAllowed && contacts.isEmpty()) viewModel.loadContacts()
+    }
 
     val videoItems = remember(allVideos) { allVideos.filter { !it.path.startsWith("http") }.map { it.toShareItem() } }
     val audioItems = remember(allAudios) { allAudios.map { it.toShareItem() } }
     val everything = remember(videoItems, audioItems, picked) { videoItems + audioItems + picked }
     val selectedItems = remember(everything, selectedKeys) { everything.filter { it.key in selectedKeys } }
     val totalBytes = selectedItems.sumOf { it.sizeBytes }
+    val totalSelected = selectedItems.size + selectedContactIds.size
 
     val tabItems = when (tab) {
         0 -> videoItems
@@ -456,7 +492,7 @@ private fun SendPicker(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            listOf("Videos", "Audio", "Files").forEachIndexed { i, label ->
+            listOf("Videos", "Audio", "Files", "Contacts").forEachIndexed { i, label ->
                 val sel = tab == i
                 Box(
                     contentAlignment = Alignment.Center,
@@ -465,7 +501,7 @@ private fun SendPicker(
                         .clip(RoundedCornerShape(17.dp))
                         .background(if (sel) GreenAccent else DarkSurfaceContainer)
                         .clickable { tab = i }
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = 14.dp)
                 ) {
                     Text(label, color = if (sel) Color.White else TextPrimary, fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
                 }
@@ -480,7 +516,7 @@ private fun SendPicker(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "${tabItems.size} items",
+                text = if (tab == 3) "${contacts.size} contacts" else "${tabItems.size} items",
                 color = TextSecondary,
                 fontSize = 12.sp,
                 modifier = Modifier.weight(1f)
@@ -492,7 +528,16 @@ private fun SendPicker(
                     Text("Browse storage", color = GreenAccent, fontSize = 13.sp)
                 }
             }
-            if (tabItems.isNotEmpty()) {
+            if (tab == 3 && contacts.isNotEmpty()) {
+                val allContacts = contacts.all { it.id in selectedContactIds }
+                TextButton(onClick = {
+                    val ids = contacts.map { it.id }.toSet()
+                    viewModel.setContactSelection(if (allContacts) selectedContactIds - ids else selectedContactIds + ids)
+                }) {
+                    Text(if (allContacts) "Clear" else "Select all", color = GreenAccent, fontSize = 13.sp)
+                }
+            }
+            if (tab != 3 && tabItems.isNotEmpty()) {
                 val allSelected = tabItems.all { it.key in selectedKeys }
                 TextButton(onClick = {
                     val keys = tabItems.map { it.key }.toSet()
@@ -505,7 +550,44 @@ private fun SendPicker(
 
         // List
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (tabItems.isEmpty()) {
+            if (tab == 3) {
+                if (!contactsAllowed) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("Send contacts", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(6.dp))
+                        Text("Allow access to your contacts to pick the ones you want to send.", color = TextSecondary, fontSize = 12.sp, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = { contactsPermLauncher.launch(android.Manifest.permission.READ_CONTACTS) },
+                            colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color.White)
+                        ) { Text("Allow contacts") }
+                    }
+                } else if (contacts.isEmpty()) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(32.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) { Text("No contacts found", color = TextSecondary, fontSize = 14.sp) }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        items(contacts, key = { it.id }) { c ->
+                            ContactRow(
+                                name = c.name,
+                                phone = c.phone,
+                                selected = c.id in selectedContactIds,
+                                onToggle = { viewModel.toggleContact(c.id) }
+                            )
+                        }
+                    }
+                }
+            } else if (tabItems.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(32.dp),
                     verticalArrangement = Arrangement.Center,
@@ -553,33 +635,76 @@ private fun SendPicker(
                 .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Text(
-                text = if (selectedItems.isEmpty()) "Select files to send"
-                else "${selectedItems.size} selected • ${formatTotal(totalBytes)}",
-                color = if (selectedItems.isEmpty()) TextSecondary else GreenAccent,
+                text = when {
+                    totalSelected == 0 -> "Select files to send"
+                    selectedItems.isEmpty() -> "$totalSelected selected"
+                    else -> "$totalSelected selected • ${formatTotal(totalBytes)}"
+                },
+                color = if (totalSelected == 0) TextSecondary else GreenAccent,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.height(8.dp))
             Button(
-                onClick = { onSend(selectedItems) },
-                enabled = selectedItems.isNotEmpty(),
+                onClick = { viewModel.prepareSend(selectedItems) { onSend(it) } },
+                enabled = totalSelected > 0,
                 colors = ButtonDefaults.buttonColors(containerColor = GreenAccent, contentColor = Color.White),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Icon(Icons.Default.CallMade, null, modifier = Modifier.size(20.dp))
+                Text(if (connected) "Send to connected phone" else "Next", fontSize = 15.sp, maxLines = 1, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))
-                Text(if (connected) "Send to connected phone" else "Send", fontSize = 15.sp, maxLines = 1, fontWeight = FontWeight.Bold)
+                Icon(if (connected) Icons.Default.CallMade else Icons.Default.ArrowForward, null, modifier = Modifier.size(20.dp))
             }
-            if (!connected && selectedItems.isNotEmpty()) {
+            if (!connected) {
+                Text(
+                    "Next: turn on Wi-Fi, then scan the QR code on the other phone",
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
+                )
+            }
+            if (!connected && totalSelected > 0) {
                 TextButton(
-                    onClick = { onEnterLink(selectedItems) },
+                    onClick = { viewModel.prepareSend(selectedItems) { onEnterLink(it) } },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
                     Text("Enter link instead", color = TextSecondary, fontSize = 12.sp)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ContactRow(name: String, phone: String, selected: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (selected) GreenAccent.copy(alpha = 0.14f) else DarkSurface)
+            .clickable(onClick = onToggle)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(46.dp).clip(CircleShape).background(DarkSurfaceContainer)
+        ) {
+            Icon(Icons.Default.Person, null, tint = GreenAccent, modifier = Modifier.size(24.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = TextPrimary, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (phone.isNotEmpty()) Text(phone, color = TextSecondary, fontSize = 11.sp, maxLines = 1)
+        }
+        Icon(
+            imageVector = if (selected) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected) GreenAccent else TextSecondary,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
     }
 }
 
@@ -691,15 +816,8 @@ private fun HostWaiting(viewModel: MainViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
             Text("Waiting for the other phone…", color = GreenAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(16.dp))
-            Button(
-                onClick = { viewModel.stopSharing() },
-                colors = ButtonDefaults.buttonColors(containerColor = FailRed, contentColor = Color.White)
-            ) {
-                Icon(Icons.Default.Stop, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Stop")
-            }
+            Spacer(Modifier.height(6.dp))
+            Text("Go back to turn this off.", color = TextSecondary, fontSize = 11.sp)
         }
     }
 }
@@ -767,6 +885,7 @@ private fun TransferSession(viewModel: MainViewModel, onSendMore: () -> Unit) {
     val offers by viewModel.offers.collectAsState()
     val received by viewModel.clientRemoteFiles.collectAsState()
     val peer by viewModel.peerUrl.collectAsState()
+    val context = LocalContext.current
 
     val sentCount = offers.count { it.state == OfferState.DONE }
     val gotCount = received.count { it.isCompleted }
@@ -837,23 +956,89 @@ private fun TransferSession(viewModel: MainViewModel, onSendMore: () -> Unit) {
         items(received, key = { "r${it.id}" }) { file ->
             ReceivedCard(
                 item = file,
-                onRetry = { val base = peer; if (base != null) viewModel.downloadRemoteFile(base, file) }
+                onRetry = { val base = peer; if (base != null) viewModel.downloadRemoteFile(base, file) },
+                onOpen = {
+                    try {
+                        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", File(file.savedPath))
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW)
+                                .setDataAndType(uri, "text/x-vcard")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    } catch (e: Exception) {
+                        viewModel.showToast("No app found to open contacts. File is in Movies/EvaPlayer/Received")
+                    }
+                }
             )
         }
     }
 }
 
-/** Rounded progress bar. [progress] = null shows the moving "waiting" bar. */
+/** Smooth rounded progress bar with a gradient fill. [progress] = null shows a sliding "waiting" bar. */
 @Composable
 private fun TransferBar(progress: Float?, color: Color) {
-    val barModifier = Modifier
+    val track = Modifier
         .fillMaxWidth()
-        .height(8.dp)
-        .clip(RoundedCornerShape(4.dp))
+        .height(10.dp)
+        .clip(RoundedCornerShape(5.dp))
+        .background(DarkSurfaceContainer)
     if (progress == null) {
-        LinearProgressIndicator(color = color, trackColor = DarkSurfaceContainer, modifier = barModifier)
+        val t = rememberInfiniteTransition(label = "wait")
+        val x by t.animateFloat(
+            initialValue = -0.4f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
+            label = "waitX"
+        )
+        BoxWithConstraints(modifier = track) {
+            Box(
+                modifier = Modifier
+                    .offset(x = maxWidth * x)
+                    .width(maxWidth * 0.4f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.15f), color, color.copy(alpha = 0.15f))))
+            )
+        }
     } else {
-        LinearProgressIndicator(progress = { progress }, color = color, trackColor = DarkSurfaceContainer, modifier = barModifier)
+        val animated by animateFloatAsState(
+            targetValue = progress.coerceIn(0f, 1f),
+            animationSpec = tween(250, easing = LinearEasing),
+            label = "progress"
+        )
+        Box(modifier = track) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animated)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.65f), color)))
+            )
+        }
+    }
+}
+
+private fun formatEta(seconds: Long): String = when {
+    seconds < 1 -> "almost done"
+    seconds < 60 -> "${seconds}s left"
+    seconds < 3600 -> "${seconds / 60}m ${seconds % 60}s left"
+    else -> "${seconds / 3600}h ${(seconds % 3600) / 60}m left"
+}
+
+/** Big percent on the left; sizes, speed and time left on the right. */
+@Composable
+private fun TransferStats(progress: Float, done: String, total: String, speed: String, etaSeconds: Long?, color: Color) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("${(progress * 100).toInt()}%", color = color, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+            Text("$done of $total", color = TextPrimary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            val extra = listOfNotNull(speed.ifEmpty { null }, etaSeconds?.let { formatEta(it) }).joinToString(" • ")
+            if (extra.isNotEmpty()) Text(extra, color = TextSecondary, fontSize = 11.sp)
+        }
     }
 }
 
@@ -896,16 +1081,16 @@ private fun OfferCard(offer: Offer, onSendAgain: () -> Unit) {
                 Text("Waiting for the other phone…", color = TextSecondary, fontSize = 11.sp)
             }
             OfferState.SENDING -> {
+                TransferStats(
+                    progress = offer.progress,
+                    done = formatBytes(offer.sentBytes),
+                    total = offer.item.sizeFormatted,
+                    speed = String.format("%.1f MB/s", offer.speedBps / (1024 * 1024)),
+                    etaSeconds = if (offer.speedBps > 1024) ((offer.item.sizeBytes - offer.sentBytes).coerceAtLeast(0) / offer.speedBps).toLong() else null,
+                    color = color
+                )
+                Spacer(Modifier.height(6.dp))
                 TransferBar(progress = offer.progress, color = color)
-                Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        "${(offer.progress * 100).toInt()}% • ${formatBytes(offer.sentBytes)} / ${offer.item.sizeFormatted}",
-                        color = TextSecondary,
-                        fontSize = 11.sp
-                    )
-                    Text(String.format("%.1f MB/s", offer.speedBps / (1024 * 1024)), color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
             }
             OfferState.DONE -> {
                 TransferBar(progress = 1f, color = color)
@@ -926,7 +1111,7 @@ private fun OfferCard(offer: Offer, onSendAgain: () -> Unit) {
 }
 
 @Composable
-private fun ReceivedCard(item: RemoteFileItem, onRetry: () -> Unit) {
+private fun ReceivedCard(item: RemoteFileItem, onRetry: () -> Unit, onOpen: () -> Unit) {
     val color = when {
         item.isCompleted -> DoneGreen
         item.isFailed -> FailRed
@@ -943,6 +1128,17 @@ private fun ReceivedCard(item: RemoteFileItem, onRetry: () -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(item.title, color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${formatBytes(item.sizeBytes)} • ${item.format.uppercase()}", color = TextSecondary, fontSize = 12.sp)
+            }
+            if (item.isCompleted && item.format.equals("vcf", ignoreCase = true) && item.savedPath.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = onOpen,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Icon(Icons.Default.Person, contentDescription = null, tint = GreenAccent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Import", color = GreenAccent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
             }
             if (item.isFailed) {
                 OutlinedButton(
@@ -978,16 +1174,17 @@ private fun ReceivedCard(item: RemoteFileItem, onRetry: () -> Unit) {
                 Text(item.speed.ifEmpty { "Waiting…" }, color = TextSecondary, fontSize = 11.sp)
             }
             else -> {
+                val mbps = item.speed.substringBefore(" MB/s").toDoubleOrNull() ?: 0.0
+                TransferStats(
+                    progress = item.progress,
+                    done = formatBytes(item.receivedBytes),
+                    total = formatBytes(item.sizeBytes),
+                    speed = item.speed,
+                    etaSeconds = if (mbps > 0.01) ((item.sizeBytes - item.receivedBytes).coerceAtLeast(0) / (mbps * 1024 * 1024)).toLong() else null,
+                    color = color
+                )
+                Spacer(Modifier.height(6.dp))
                 TransferBar(progress = item.progress, color = color)
-                Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(
-                        "${(item.progress * 100).toInt()}% • ${formatBytes(item.receivedBytes)} / ${formatBytes(item.sizeBytes)}",
-                        color = TextSecondary,
-                        fontSize = 11.sp
-                    )
-                    Text(item.speed, color = GreenAccent, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
             }
         }
     }
