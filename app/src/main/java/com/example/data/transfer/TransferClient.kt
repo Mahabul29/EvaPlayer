@@ -21,7 +21,8 @@ data class RemoteFileItem(
     val receivedBytes: Long = 0L,
     val queued: Boolean = false,
     val isCompleted: Boolean = false,
-    val isFailed: Boolean = false
+    val isFailed: Boolean = false,
+    val savedPath: String = ""
 )
 
 class TransferClient(private val context: Context) {
