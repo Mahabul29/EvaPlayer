@@ -302,7 +302,7 @@ fun VideoControlSheet(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(if (item.isActive) GreenAccent.copy(alpha = 0.2f) else Color(0xFF262626))
+                                    .background(if (item.isActive) GreenAccent.copy(alpha = 0.28f) else Color(0x24FFFFFF))
                             ) {
                                 Icon(
                                     imageVector = item.icon,
