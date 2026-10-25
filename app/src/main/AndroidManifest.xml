@@ -29,6 +29,9 @@
         android:name="android.permission.ACCESS_FINE_LOCATION"
         android:maxSdkVersion="32" />
 
+    <!-- Contacts: pick contacts to send in File Share -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+
     <!-- Camera for QR Scanning in File Transfer -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
