@@ -80,6 +80,7 @@ fun PlayerSidePanel(
 ) {
     var visible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
     LaunchedEffect(Unit) { visible = true }
     // Slide back out first, then tell the caller to remove the panel
     val close: () -> Unit = {
@@ -117,6 +118,7 @@ fun PlayerSidePanel(
             // Landscape: half of the screen. Portrait: most of the width.
             val panelW = if (panelWidth != Dp.Unspecified) panelWidth
                 else maxWidth * (if (maxWidth > maxHeight) 0.5f else 0.85f) // exactly the right half in landscape
+            val glassShape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
             Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedVisibility(
                     visible = visible,
@@ -129,10 +131,27 @@ fun PlayerSidePanel(
                         modifier = Modifier
                             .fillMaxHeight()
                             .width(panelW)
-                            // Flush with the right / top / bottom edges, translucent so the video shows through
-                            .background(Color(0xD9202020))
+                            // Glass panel: rounded inner edge, soft white-tinted gradient and a light rim,
+                            // translucent so the video shows through
+                            .clip(glassShape)
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0xB8383C40), Color(0xA6202326), Color(0xB3181A1C))
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color(0x55FFFFFF), Color(0x14FFFFFF), Color(0x33FFFFFF))
+                                ),
+                                glassShape
+                            )
                             // swallow taps so touching the panel does not close it
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                            // The window is full-screen (NO_LIMITS), so keep the content clear of the
+                            // status / navigation bars; otherwise the last rows are hidden under them.
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
                     ) {
                         // Header: back arrow + title
                         Row(
@@ -148,10 +167,13 @@ fun PlayerSidePanel(
                         }
                         Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                                .weight(1f, fill = true)
+                                .fillMaxWidth()
+                                .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
                         ) {
                             content()
+                            // Extra room at the end so the last item can always be scrolled fully into view
+                            if (scrollable) Spacer(Modifier.height(32.dp))
                         }
                     }
                 }
