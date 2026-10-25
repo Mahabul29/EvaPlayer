@@ -1031,6 +1031,99 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+
+    // ------------------------------------------------------------------------------------
+    // Contacts (sent as one .vcf file)
+    // ------------------------------------------------------------------------------------
+    data class ContactItem(val id: String, val lookupKey: String, val name: String, val phone: String)
+
+    private val _contacts = MutableStateFlow<List<ContactItem>>(emptyList())
+    val contacts: StateFlow<List<ContactItem>> = _contacts.asStateFlow()
+
+    private val _selectedContactIds = MutableStateFlow<Set<String>>(emptySet())
+    val selectedContactIds: StateFlow<Set<String>> = _selectedContactIds.asStateFlow()
+
+    fun toggleContact(id: String) {
+        val set = _selectedContactIds.value.toMutableSet()
+        if (id in set) set.remove(id) else set.add(id)
+        _selectedContactIds.value = set
+    }
+
+    fun setContactSelection(ids: Set<String>) {
+        _selectedContactIds.value = ids
+    }
+
+    /** Reads the phone's contacts. Call only after READ_CONTACTS is granted. */
+    fun loadContacts() {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val list = withContext(Dispatchers.IO) {
+                val out = LinkedHashMap<String, ContactItem>()
+                try {
+                    app.contentResolver.query(
+                        android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                        arrayOf(
+                            android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.LOOKUP_KEY,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER
+                        ),
+                        null, null,
+                        android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " COLLATE NOCASE ASC"
+                    )?.use { c ->
+                        while (c.moveToNext()) {
+                            val id = c.getString(0) ?: continue
+                            if (out.containsKey(id)) continue
+                            out[id] = ContactItem(id, c.getString(1) ?: "", c.getString(2) ?: "No name", c.getString(3) ?: "")
+                        }
+                    }
+                } catch (e: Exception) {
+                    // permission missing or provider error: show an empty list
+                }
+                out.values.toList()
+            }
+            _contacts.value = list
+        }
+    }
+
+    /**
+     * Builds the files to send: the selected library/storage files plus, when contacts are
+     * selected, one "Contacts.vcf" file. [onReady] is called on the main thread.
+     */
+    fun prepareSend(files: List<ShareItem>, onReady: (List<ShareItem>) -> Unit) {
+        val chosen = _contacts.value.filter { it.id in _selectedContactIds.value }
+        if (chosen.isEmpty()) {
+            onReady(files)
+            return
+        }
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val vcf = withContext(Dispatchers.IO) {
+                try {
+                    val dir = java.io.File(app.cacheDir, "contacts_share").apply { mkdirs() }
+                    val name = if (chosen.size == 1) "${chosen[0].name.replace(Regex("[^A-Za-z0-9 _.-]"), "_")}.vcf" else "Contacts (${chosen.size}).vcf"
+                    val f = java.io.File(dir, name)
+                    f.outputStream().use { out ->
+                        chosen.forEach { ct ->
+                            val uri = android.net.Uri.withAppendedPath(android.provider.ContactsContract.Contacts.CONTENT_VCARD_URI, ct.lookupKey)
+                            app.contentResolver.openInputStream(uri)?.use { it.copyTo(out) }
+                            out.write("\r\n".toByteArray())
+                        }
+                    }
+                    ShareItem("c:${System.currentTimeMillis()}", name, f.length(), android.net.Uri.fromFile(f).toString(), f.absolutePath, "text/x-vcard", ShareKind.FILE)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+            if (vcf == null) showToast("Could not read the selected contacts")
+            onReady(if (vcf != null) files + vcf else files)
+        }
+    }
+
+    fun clearContactSelection() {
+        _selectedContactIds.value = emptySet()
+    }
+
     // ------------------------------------------------------------------------------------
     // Two-way file share
     //   Receive  -> this phone is the HOST: the app starts a hotspot and shows a QR code.
@@ -1162,6 +1255,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     transferServer.submit(pendingSend)
                     pendingSend = emptyList()
                     setShareSelection(emptySet())
+                    clearContactSelection()
                 }
                 onPeerConnected(hostUrl)
             } catch (e: Exception) {
@@ -1223,6 +1317,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         transferServer.submit(items)
         setShareSelection(emptySet())
+        clearContactSelection()
     }
 
     fun sendAgain(offerId: Int) {
@@ -1265,7 +1360,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     updateRemote(item.id) { it.copy(progress = prog.coerceAtLeast(0.01f), speed = speed, receivedBytes = bytes) }
                 }
                 if (file != null && file.exists()) {
-                    updateRemote(item.id) { it.copy(progress = 1f, speed = "Saved", receivedBytes = it.sizeBytes, isCompleted = true) }
+                    updateRemote(item.id) { it.copy(progress = 1f, speed = "Saved", receivedBytes = it.sizeBytes, isCompleted = true, savedPath = file.absolutePath) }
                     refreshMedia()
                 } else {
                     updateRemote(item.id) { it.copy(isFailed = true, speed = "Failed") }
