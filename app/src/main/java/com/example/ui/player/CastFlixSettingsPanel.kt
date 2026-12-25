@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Hd
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,7 +78,8 @@ internal fun CastFlixSettingsPanel(
     speed: Float,
     onSelectSpeed: (Float) -> Unit,
     onTrackChosen: () -> Unit,
-    onSkipIntro: () -> Unit
+    onSkipIntro: () -> Unit,
+    onOpenVideoControls: () -> Unit
 ) {
     fun tracksOf(type: Int) = tracks.groups
         .filter { it.type == type }
@@ -206,6 +208,11 @@ internal fun CastFlixSettingsPanel(
                     item {
                         PanelRow(Icons.Default.FastForward, "Skip intro", "+85 seconds", showChevron = false) {
                             onSkipIntro()
+                        }
+                    }
+                    item {
+                        PanelRow(Icons.Default.Tune, "More controls", "Equalizer, night mode, timer") {
+                            onOpenVideoControls()
                         }
                     }
                 }

@@ -27,6 +27,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -156,6 +157,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 @OptIn(UnstableApi::class)
+@kotlin.OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun EvaVideoPlayer(
     initialVideo: VideoItem,
@@ -969,8 +971,10 @@ fun EvaVideoPlayer(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            softWrap = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .basicMarquee(iterations = Int.MAX_VALUE)
                         )
 
                         // Download button: URL player only (network streams)
@@ -1002,10 +1006,7 @@ fun EvaVideoPlayer(
                             }
                         }
 
-                        // 5 Icons on the right: Cast, Language, Subtitles, Queue, Info
-                        IconButton(onClick = { showCastDialog = true }, modifier = Modifier.size(40.dp)) {
-                            Icon(imageVector = Icons.Default.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
+                        // Icons on the right: Subtitles, Audio language, Queue
                         IconButton(onClick = { showSubtitlesSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.ClosedCaption, contentDescription = "CC", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
@@ -1014,9 +1015,6 @@ fun EvaVideoPlayer(
                         }
                         IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.Folder, contentDescription = "Queue", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(onClick = { showVideoControlSheet = true }, modifier = Modifier.size(40.dp)) {
-                            Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                     }
 
@@ -1223,6 +1221,10 @@ fun EvaVideoPlayer(
                 onTrackChosen = {
                     pickedAudioIndex = null
                     pickedSubtitleLabel = null
+                },
+                onOpenVideoControls = {
+                    settingsPage = null
+                    showVideoControlSheet = true
                 },
                 onSkipIntro = {
                     seekSafely(exoPlayer.currentPosition + 85_000L)
