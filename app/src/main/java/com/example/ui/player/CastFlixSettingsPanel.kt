@@ -68,7 +68,7 @@ private fun Player.chooseTrack(type: Int, group: Tracks.Group?, index: Int) {
 
 /** CastFlix-style settings panel on the right side of the player. */
 @Composable
-internal fun PlayerSidePanel(
+internal fun CastFlixSettingsPanel(
     modifier: Modifier,
     page: String,
     onNavigate: (String?) -> Unit,

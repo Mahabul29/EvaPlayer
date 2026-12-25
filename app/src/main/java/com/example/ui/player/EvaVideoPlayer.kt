@@ -1206,7 +1206,7 @@ fun EvaVideoPlayer(
         }
 
         settingsPage?.let { page ->
-            PlayerSidePanel(
+            CastFlixSettingsPanel(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .fillMaxHeight()
