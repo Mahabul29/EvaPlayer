@@ -66,7 +66,7 @@ fun GestureHudOverlay(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.75f))
                         .clickable { onUnlockClick() }
