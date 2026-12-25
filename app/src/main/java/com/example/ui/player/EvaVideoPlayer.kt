@@ -39,6 +39,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.VolumeDown
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -455,8 +460,10 @@ fun EvaVideoPlayer(
                 exoPlayer.duration.takeIf { it != C.TIME_UNSET && it > 0L }?.let { durationMs = it }
             }
 
-            // Auto-hide controls after 3 seconds
-            if (showControls && !isLocked && System.currentTimeMillis() - lastInteractionTime > 3000) {
+            // Auto-hide controls after 4.5 seconds of playback (they stay while paused)
+            if (showControls && !isLocked && exoPlayer.isPlaying &&
+                System.currentTimeMillis() - lastInteractionTime > 4500
+            ) {
                 showControls = false
             }
 
@@ -849,37 +856,41 @@ fun EvaVideoPlayer(
             }
         }
 
-        // Controls Overlay with soft gradient scrims
+        // Volume bar state (also follows the hardware buttons and swipe gesture)
+        val isWide = constraints.maxWidth > constraints.maxHeight
+        val maxStreamVolume = remember { audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+        fun readVolume() = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / maxStreamVolume
+        var volumeLevel by remember { mutableFloatStateOf(readVolume()) }
+        var volumeBeforeMute by remember { mutableFloatStateOf(0.5f) }
+        var volumeChangedAt by remember { mutableLongStateOf(0L) }
+        fun setVolume(level: Float) {
+            volumeLevel = level.coerceIn(0f, 1f)
+            volumeChangedAt = System.currentTimeMillis()
+            lastInteractionTime = volumeChangedAt
+            audioManager.setStreamVolume(
+                AudioManager.STREAM_MUSIC, kotlin.math.round(volumeLevel * maxStreamVolume).toInt(), 0
+            )
+        }
+        LaunchedEffect(showControls) {
+            while (showControls) {
+                if (System.currentTimeMillis() - volumeChangedAt > 1000L) volumeLevel = readVolume()
+                delay(400)
+            }
+        }
+        var scrubFraction by remember(currentVideo.uriString) { mutableStateOf<Float?>(null) }
+
+        // Controls Overlay
         AnimatedVisibility(
             visible = showControls && !isLocked && !PipState.isInPip.value,
             enter = fadeIn(tween(300)),
             exit = fadeOut(tween(300))
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Top gradient scrim: black 70% to transparent
+                // Flat dark scrim
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                        .align(Alignment.TopCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)
-                            )
-                        )
-                )
-
-                // Bottom gradient scrim: transparent to black 70%
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f))
-                            )
-                        )
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.5f))
                 )
 
                 // Controls Content Column
@@ -977,49 +988,39 @@ fun EvaVideoPlayer(
                     }
 
                     // === CENTER ROW ===
-                    // Left: Lock icon + "Tap to Lock" + vertical divider | Center: Replay, Play/Pause, Forward
+                    // Lock on the left edge | skip back, play / pause, skip forward in the middle
                     Box(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        // Far Left: Tap to Lock
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        Box(
+                            contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .align(Alignment.CenterStart)
-                                .clip(RoundedCornerShape(8.dp))
+                                .padding(start = if (isWide) 14.dp else 0.dp)
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF1E1E22))
                                 .clickable {
                                     isLocked = true
                                     showControls = false
                                     showUnlockButton = true
                                     lastInteractionTime = System.currentTimeMillis()
                                 }
-                                .padding(horizontal = 6.dp, vertical = 6.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.Lock, contentDescription = "Lock", tint = Color.White, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Default.Lock, contentDescription = "Lock controls", tint = Color.White, modifier = Modifier.size(26.dp))
                         }
 
-                        // Center group: always exactly in the middle of the screen
                         Row(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .offset(y = 15.dp), // skip / pause group sits a little lower
-                            horizontalArrangement = Arrangement.Center,
+                            horizontalArrangement = Arrangement.spacedBy(if (isWide) 30.dp else 16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularSkipButton(
-                                seconds = settings.skipDurationSeconds,
-                                isForward = false,
-                                onClick = {
-                                    seekSafely(exoPlayer.currentPosition - settings.skipDurationSeconds * 1000L)
-                                    showResumePrompt = false
-                                    lastInteractionTime = System.currentTimeMillis()
-                                }
-                            )
-
-                            Spacer(modifier = Modifier.width(18.dp))
-
-                            // Play/Pause (76dp, dark disc with blue ring)
+                            val skipBox = if (isWide) 68.dp else 56.dp
+                            SkipRoundButton(settings.skipDurationSeconds, isForward = false, box = skipBox) {
+                                seekSafely(exoPlayer.currentPosition - settings.skipDurationSeconds * 1000L)
+                                showResumePrompt = false
+                                lastInteractionTime = System.currentTimeMillis()
+                            }
                             IconButton(
                                 onClick = {
                                     if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
@@ -1028,8 +1029,8 @@ fun EvaVideoPlayer(
                                 modifier = Modifier
                                     .size(76.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xCC0B1226))
-                                    .border(3.dp, Color(0xFF2196F3), CircleShape)
+                                    .background(Color(0xFF0A0F1E))
+                                    .border(4.dp, Color(0xFF2196F3), CircleShape)
                             ) {
                                 Icon(
                                     imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -1038,197 +1039,130 @@ fun EvaVideoPlayer(
                                     modifier = Modifier.size(44.dp)
                                 )
                             }
-
-                            Spacer(modifier = Modifier.width(18.dp))
-
-                            CircularSkipButton(
-                                seconds = settings.skipDurationSeconds,
-                                isForward = true,
-                                onClick = {
-                                    seekSafely(exoPlayer.currentPosition + settings.skipDurationSeconds * 1000L)
-                                    showResumePrompt = false
-                                    lastInteractionTime = System.currentTimeMillis()
-                                }
-                            )
-
-                                                    }
+                            SkipRoundButton(settings.skipDurationSeconds, isForward = true, box = skipBox) {
+                                seekSafely(exoPlayer.currentPosition + settings.skipDurationSeconds * 1000L)
+                                showResumePrompt = false
+                                lastInteractionTime = System.currentTimeMillis()
+                            }
+                        }
                     }
 
                     // === BOTTOM CONTROLS ===
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Progress Row: Current time (12sp) | Segmented progress bar | Total time (12sp)
+                        // time | seek bar | duration
+                        val total = durationMs.coerceAtLeast(1L)
+                        val shownPositionMs = scrubFraction?.let { (it * total).toLong() } ?: currentPositionMs
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .offset(y = 12.dp) // progress bar sits a little lower
-                                .padding(top = 5.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = formatMs(currentPositionMs),
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                modifier = Modifier.width(52.dp)
-                            )
-
-                            SegmentedProgressBar(
-                                currentPositionMs = currentPositionMs,
-                                bufferedPositionMs = bufferedPositionMs,
-                                durationMs = durationMs,
-                                onSeek = { target ->
-                                    seekSafely(target)
+                            Text(formatMs(shownPositionMs), color = Color.White, fontSize = 13.sp)
+                            CompactSlider(
+                                value = scrubFraction ?: (currentPositionMs.toFloat() / total),
+                                onValueChange = {
+                                    scrubFraction = it
+                                    lastInteractionTime = System.currentTimeMillis()
+                                },
+                                onValueChangeFinished = {
+                                    scrubFraction?.let {
+                                        val target = (it * total).toLong()
+                                        seekSafely(target)
+                                        currentPositionMs = target
+                                    }
+                                    scrubFraction = null
                                     showResumePrompt = false
                                     lastInteractionTime = System.currentTimeMillis()
                                 },
-                                pointA = repeatPointA,
-                                pointB = repeatPointB,
-                                modifier = Modifier.weight(1f)
+                                markers = listOfNotNull(repeatPointA, repeatPointB).map { it.toFloat() / total },
+                                accent = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 12.dp)
                             )
-
-                            Text(
-                                text = formatMs(durationMs),
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(52.dp)
-                            )
+                            Text(formatMs(durationMs), color = Color.White, fontSize = 13.sp)
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        // Bottom Row:
-                        // Left: Stop | Previous | Next
-                        // Right: Fit | Speed Up (with 1x badge) | Video Control | PiP
+                        // previous | play | next ... volume ... fit | settings | picture-in-picture
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Left side: Previous | Play/Pause | Next
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                val hasPrevBottom = playlist.isNotEmpty() && currentVideoIndex > 0
-                                val canPrevBottom = hasPrevBottom || currentPositionMs > 3000L
-                                IconButton(
-                                    onClick = {
-                                        if (currentPositionMs > 3000L || !hasPrevBottom) {
-                                            exoPlayer.seekTo(0L)
-                                            exoPlayer.play()
-                                        } else {
-                                            coroutineScope.launch {
-                                                viewModel.playbackRepo.savePlaybackPosition(currentVideo, exoPlayer.currentPosition)
-                                            }
-                                            currentVideoIndex--
-                                        }
-                                        lastInteractionTime = System.currentTimeMillis()
-                                    },
-                                    enabled = canPrevBottom,
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = "Previous",
-                                        tint = if (canPrevBottom) Color.White else Color.White.copy(alpha = 0.35f),
-                                        modifier = Modifier.size(24.dp).rotate(180f)
-                                    )
+                            val hasPrev = playlist.isNotEmpty() && currentVideoIndex > 0
+                            BareControl(
+                                Icons.Default.SkipPrevious, "Previous",
+                                enabled = hasPrev || currentPositionMs > 3000L
+                            ) {
+                                if (currentPositionMs > 3000L || !hasPrev) {
+                                    exoPlayer.seekTo(0L)
+                                    exoPlayer.play()
+                                } else {
+                                    coroutineScope.launch {
+                                        viewModel.playbackRepo.savePlaybackPosition(currentVideo, exoPlayer.currentPosition)
+                                    }
+                                    currentVideoIndex--
                                 }
-
-                                IconButton(
-                                    onClick = {
-                                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                                        lastInteractionTime = System.currentTimeMillis()
-                                    },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = "Play/Pause",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                }
-
-                                val canNextBottom = playlist.isNotEmpty() && currentVideoIndex < playlist.size - 1
-                                IconButton(
-                                    onClick = {
-                                        if (canNextBottom) {
-                                            currentVideoIndex++
-                                            lastInteractionTime = System.currentTimeMillis()
-                                        }
-                                    },
-                                    enabled = canNextBottom,
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = "Next",
-                                        tint = if (canNextBottom) Color.White else Color.White.copy(alpha = 0.35f),
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
+                                lastInteractionTime = System.currentTimeMillis()
+                            }
+                            BareControl(
+                                if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Play/Pause"
+                            ) {
+                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                lastInteractionTime = System.currentTimeMillis()
+                            }
+                            BareControl(
+                                Icons.Default.SkipNext, "Next",
+                                enabled = playlist.isNotEmpty() && currentVideoIndex < playlist.size - 1
+                            ) {
+                                currentVideoIndex++
+                                lastInteractionTime = System.currentTimeMillis()
                             }
 
-                            // Right side: Fit | Speed | Video Control | PiP
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                // 1. Fit (aspect ratio)
-                                IconButton(
-                                    onClick = {
-                                        currentAspectMode = when (currentAspectMode) {
-                                            AspectMode.FIT -> AspectMode.FILL
-                                            AspectMode.FILL -> AspectMode.ZOOM
-                                            AspectMode.ZOOM -> AspectMode.RATIO_16_9
-                                            AspectMode.RATIO_16_9 -> AspectMode.RATIO_4_3
-                                            AspectMode.RATIO_4_3 -> AspectMode.FIT
-                                            else -> AspectMode.FIT
-                                        }
-                                        Toast.makeText(context, currentAspectMode.label, Toast.LENGTH_SHORT).show()
-                                        lastInteractionTime = System.currentTimeMillis()
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Default.AspectRatio, contentDescription = "Aspect Ratio", tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
+                            Spacer(modifier = Modifier.weight(1f))
 
-                                // 2. Speed (badge shows 1x, 1.25x, ...)
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(CircleShape)
-                                        .clickable {
-                                            showSpeedDialog = true
-                                            lastInteractionTime = System.currentTimeMillis()
-                                        }
-                                ) {
-                                    Icon(imageVector = Icons.Default.Speed, contentDescription = "Speed", tint = Color.White, modifier = Modifier.size(22.dp))
-                                    Text(
-                                        text = formatSpeedLabel(currentSpeed),
-                                        color = GreenAccent,
-                                        fontSize = 8.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier
-                                            .align(Alignment.BottomEnd)
-                                            .padding(end = 1.dp, bottom = 3.dp)
-                                    )
+                            // Mute button, plus a volume bar when there is room for it
+                            BareControl(
+                                when {
+                                    volumeLevel <= 0f -> Icons.Default.VolumeOff
+                                    volumeLevel < 0.5f -> Icons.Default.VolumeDown
+                                    else -> Icons.Default.VolumeUp
+                                },
+                                "Mute / unmute"
+                            ) {
+                                if (volumeLevel > 0f) {
+                                    volumeBeforeMute = volumeLevel
+                                    setVolume(0f)
+                                } else {
+                                    setVolume(volumeBeforeMute.coerceAtLeast(0.1f))
                                 }
+                            }
+                            if (isWide) {
+                                CompactSlider(
+                                    value = volumeLevel,
+                                    onValueChange = { setVolume(it) },
+                                    accent = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.width(90.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
 
-                                // 3. Video Control (opens Video Control Sheet)
-                                IconButton(
-                                    onClick = {
-                                        showVideoControlSheet = true
-                                        lastInteractionTime = System.currentTimeMillis()
-                                    },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Default.Settings, contentDescription = "Video Controls", tint = Color.White, modifier = Modifier.size(22.dp))
+                            BareControl(Icons.Default.AspectRatio, "Resize video") {
+                                zoomScale = 1f
+                                currentAspectMode = when (currentAspectMode) {
+                                    AspectMode.FIT -> AspectMode.FILL
+                                    AspectMode.FILL -> AspectMode.ZOOM
+                                    AspectMode.ZOOM -> AspectMode.RATIO_16_9
+                                    AspectMode.RATIO_16_9 -> AspectMode.RATIO_4_3
+                                    else -> AspectMode.FIT
                                 }
-
-                                // 4. Picture-in-Picture
-                                IconButton(
-                                    onClick = { enterPictureInPicture(activity, exoPlayer) },
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(imageVector = Icons.Default.PictureInPicture, contentDescription = "PiP", tint = Color.White, modifier = Modifier.size(22.dp))
-                                }
+                                Toast.makeText(context, currentAspectMode.label, Toast.LENGTH_SHORT).show()
+                                lastInteractionTime = System.currentTimeMillis()
+                            }
+                            BareControl(Icons.Default.Settings, "Video Controls") {
+                                showVideoControlSheet = true
+                                lastInteractionTime = System.currentTimeMillis()
+                            }
+                            BareControl(Icons.Default.PictureInPicture, "PiP") {
+                                enterPictureInPicture(activity, exoPlayer)
                             }
                         }
                     }
@@ -1270,6 +1204,7 @@ fun EvaVideoPlayer(
                     viewModel.showToast(if (!settings.backgroundPlayback) "Background playback on" else "Background playback off")
                 }
             },
+            onOpenSpeed = { showSpeedDialog = true },
             onOpenEqualizer = { showEqualizerSheet = true },
             isNightModeActive = isNightModeActive,
             onOpenNightMode = {
@@ -1512,45 +1447,6 @@ fun EvaVideoPlayer(
     // Feedback Dialog
     if (showFeedbackDialog) {
         FeedbackDialog(onDismiss = { showFeedbackDialog = false })
-    }
-}
-
-// Circular arrow button showing skip duration number inside
-@Composable
-private fun CircularSkipButton(
-    seconds: Int,
-    isForward: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(Color(0x990B1226))
-            .clickable { onClick() }
-    ) {
-        Canvas(modifier = Modifier.size(34.dp)) {
-            val strokeWidth = 2.dp.toPx()
-            val startAngle = if (isForward) -60f else 60f
-            val sweepAngle = if (isForward) 280f else -280f
-
-            drawArc(
-                color = Color.White,
-                startAngle = startAngle,
-                sweepAngle = sweepAngle,
-                useCenter = false,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-        }
-
-        Text(
-            text = "$seconds",
-            color = Color.White,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold
-        )
     }
 }
 
