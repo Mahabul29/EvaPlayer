@@ -209,9 +209,16 @@ fun EvaVideoPlayer(
         val dataSourceFactory = com.example.data.RoutingDataSourceFactory(
             androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
         )
+        // Lets more files be skipped: AAC/MP3/AMR without a seek table, and TS files whose
+        // timestamps are far apart
+        val extractorsFactory = androidx.media3.extractor.DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setTsExtractorTimestampSearchBytes(
+                androidx.media3.extractor.ts.TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 8
+            )
         ExoPlayer.Builder(context, renderersFactory)
             .setMediaSourceFactory(
-                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory)
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
             )
             .build().apply {
             playWhenReady = true
@@ -245,6 +252,11 @@ fun EvaVideoPlayer(
      * upper limit is skipped instead of collapsing to 0 and restarting the video.
      */
     fun seekSafely(target: Long) {
+        // A file with no seek index would restart from 0:00, so keep playing and say why
+        if (exoPlayer.playbackState == Player.STATE_READY && !exoPlayer.isCurrentMediaItemSeekable) {
+            Toast.makeText(context, "This video file does not support skipping", Toast.LENGTH_SHORT).show()
+            return
+        }
         val d = exoPlayer.duration
         var upper = if (d != C.TIME_UNSET && d > 0L) (d - 300L).coerceAtLeast(0L) else Long.MAX_VALUE
         // Still downloading: don't let the user jump past the part that is already on the phone
