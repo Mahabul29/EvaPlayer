@@ -111,7 +111,7 @@ fun SettingsScreen(
             value = settings.accentColor, onClick = { showDialogType = "ACCENT" }),
         SettingEntry(secAppearance, Icons.Default.Language, stringResource(R.string.display_language), stringResource(R.string.display_language_sub),
             value = settings.displayLanguage, onClick = { showDialogType = "LANGUAGE" }),
-        SettingEntry(secAppearance, Icons.Default.Home, "Home Page", "Which page opens when you start EvaPlayer",
+        SettingEntry(secAppearance, Icons.Default.Home, "Home Page", "Which page opens when you start CastPlayer",
             value = settings.startTab, onClick = { showDialogType = "HOME_PAGE" }),
 
         // === AUDIO ===
@@ -149,18 +149,18 @@ fun SettingsScreen(
             onClick = { viewModel.navigateTo(ScreenRoute.PrivacySettings) }),
 
         // === ABOUT ===
-        SettingEntry(secAbout, Icons.Default.Info, "EvaPlayer Version", "Native Media3 Android Engine",
-            value = "v1.0.0", onClick = { viewModel.showToast("EvaPlayer v1.0.0 - Up to date") }),
-        SettingEntry(secAbout, Icons.Default.Star, "Rate App", "Support EvaPlayer development",
+        SettingEntry(secAbout, Icons.Default.Info, "CastPlayer Version", "Native Media3 Android Engine",
+            value = "v1.0.0", onClick = { viewModel.showToast("CastPlayer v1.0.0 - Up to date") }),
+        SettingEntry(secAbout, Icons.Default.Star, "Rate App", "Support CastPlayer development",
             value = "5.0 ★", onClick = { viewModel.showToast("Thank you for your rating!") }),
-        SettingEntry(secAbout, Icons.Default.Share, "Share App", "Tell your friends about EvaPlayer",
+        SettingEntry(secAbout, Icons.Default.Share, "Share App", "Tell your friends about CastPlayer",
             onClick = {
                 val sendIntent = Intent().apply {
                     action = Intent.ACTION_SEND
-                    putExtra(Intent.EXTRA_TEXT, "Check out EvaPlayer - The ultimate native Android media player!")
+                    putExtra(Intent.EXTRA_TEXT, "Check out CastPlayer - The ultimate native Android media player!")
                     type = "text/plain"
                 }
-                context.startActivity(Intent.createChooser(sendIntent, "Share EvaPlayer"))
+                context.startActivity(Intent.createChooser(sendIntent, "Share CastPlayer"))
             })
     )
 

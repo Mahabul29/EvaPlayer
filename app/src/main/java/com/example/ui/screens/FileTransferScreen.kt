@@ -967,7 +967,7 @@ private fun TransferSession(viewModel: MainViewModel, onSendMore: () -> Unit) {
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     } catch (e: Exception) {
-                        viewModel.showToast("No app found to open contacts. File is in Movies/EvaPlayer/Received")
+                        viewModel.showToast("No app found to open contacts. File is in Movies/CastPlayer/Received")
                     }
                 }
             )
@@ -1161,7 +1161,7 @@ private fun ReceivedCard(item: RemoteFileItem, onRetry: () -> Unit, onOpen: () -
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Check, contentDescription = null, tint = DoneGreen, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Received • saved in Movies/EvaPlayer/Received", color = DoneGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Received • saved in Movies/CastPlayer/Received", color = DoneGreen, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             item.isFailed -> {

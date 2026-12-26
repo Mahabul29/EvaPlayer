@@ -1,4 +1,4 @@
-# 🎬 EvaPlayer
+# 🎬 CastPlayer
 
 A native Android video and music player built with Kotlin, Jetpack Compose and Media3 ExoPlayer.
 
@@ -16,7 +16,7 @@ All versions: [Releases](https://github.com/Mahabul29/Gsgsh/releases)
 
 ### How to install
 1. Tap the **Download** button above (turn off your VPN if the download stalls).
-2. Open the downloaded `EvaPlayer.apk`.
+2. Open the downloaded `CastPlayer.apk`.
 3. If Android blocks it, allow **Install from this source**.
 4. If Play Protect warns you, tap **Install anyway**.
 5. Open the app and allow the permissions it asks for.

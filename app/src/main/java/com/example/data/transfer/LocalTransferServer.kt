@@ -295,14 +295,14 @@ class LocalTransferServer(private val context: Context) {
 
     private fun buildWebPortalHtml(items: List<Offer>): String {
         return buildString {
-            append("<!DOCTYPE html><html><head><meta charset='utf-8'><title>EvaPlayer Share</title>")
+            append("<!DOCTYPE html><html><head><meta charset='utf-8'><title>CastPlayer Share</title>")
             append("<meta name='viewport' content='width=device-width, initial-scale=1'>")
             append("<style>body{background:#0F1117;color:#fff;font-family:sans-serif;padding:20px;}")
             append("h1{color:#4C8DFF;}ul{list-style:none;padding:0;}")
             append("li{background:#1E222D;margin:10px 0;padding:15px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;}")
             append("a{background:#2F80FF;color:#fff;text-decoration:none;padding:8px 16px;border-radius:4px;font-weight:bold;}")
             append("</style></head><body>")
-            append("<h1>EvaPlayer Wi-Fi Transfer</h1>")
+            append("<h1>CastPlayer Wi-Fi Transfer</h1>")
             append("<p>Shared files (${items.size}):</p><ul>")
             items.forEach { offer ->
                 val shownName = offer.item.name.replace('<', ' ')

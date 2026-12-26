@@ -83,7 +83,7 @@ fun UpdatePrompt() {
                                 AppUpdater.InstallResult.STARTED -> dismissed = true
                                 AppUpdater.InstallResult.NEEDS_PERMISSION -> {
                                     progress = null
-                                    message = "Allow \"Install unknown apps\" for EvaPlayer, come back and tap Update again."
+                                    message = "Allow \"Install unknown apps\" for CastPlayer, come back and tap Update again."
                                 }
                                 AppUpdater.InstallResult.FAILED -> {
                                     progress = null

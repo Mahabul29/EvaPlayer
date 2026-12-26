@@ -93,7 +93,7 @@ fun SubtitleSettingsScreen(
                             .padding(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = "EvaPlayer • Sample Subtitle Track",
+                            text = "CastPlayer • Sample Subtitle Track",
                             color = subColor,
                             fontSize = settings.subTextSizeSp.sp,
                             fontWeight = if (settings.subBold) FontWeight.Bold else FontWeight.Normal

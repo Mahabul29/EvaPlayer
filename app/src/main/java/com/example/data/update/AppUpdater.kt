@@ -86,7 +86,7 @@ object AppUpdater {
             try {
                 val dir = File(context.cacheDir, "updates").apply { mkdirs() }
                 dir.listFiles()?.forEach { it.delete() }
-                val file = File(dir, "EvaPlayer-update.apk")
+                val file = File(dir, "CastPlayer-update.apk")
 
                 val conn = URL(info.apkUrl).openConnection() as HttpURLConnection
                 conn.connectTimeout = 15000
@@ -126,7 +126,7 @@ object AppUpdater {
 
     /**
      * Opens Android's installer for the downloaded APK. Android never allows a silent install:
-     * the user must tap "Install", and on first use allow "Install unknown apps" for EvaPlayer.
+     * the user must tap "Install", and on first use allow "Install unknown apps" for CastPlayer.
      */
     fun install(context: Context, apk: File): InstallResult {
         return try {

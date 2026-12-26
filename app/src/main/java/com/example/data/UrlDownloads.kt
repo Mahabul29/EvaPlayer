@@ -109,7 +109,7 @@ object UrlDownloads {
             } else {
                 val dir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                    "EvaPlayer/Downloads"
+                    "CastPlayer/Downloads"
                 )
                 dir.mkdirs()
                 val dest = uniqueFile(dir, name)
@@ -213,7 +213,7 @@ object UrlDownloads {
             c.connectTimeout = 15000
             c.readTimeout = 30000
             c.instanceFollowRedirects = false
-            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) EvaPlayer")
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) CastPlayer")
             if (offset > 0) c.setRequestProperty("Range", "bytes=$offset-")
             c.connect()
             val code = c.responseCode

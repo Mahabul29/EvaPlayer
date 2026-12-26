@@ -15,7 +15,7 @@ object AccentState {
     var colorDark: Color by mutableStateOf(Color(0xFF1B5FD1))
 }
 
-// Default EvaPlayer Theme Colors
+// Default CastPlayer Theme Colors
 /** Name kept for compatibility; this now returns the accent the user chose (see [AccentState]). */
 val GreenAccent: Color get() = AccentState.color
 val GreenAccentDark: Color get() = AccentState.colorDark

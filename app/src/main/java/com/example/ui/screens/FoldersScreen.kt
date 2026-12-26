@@ -58,7 +58,7 @@ fun FoldersScreen(
             .background(DarkBackground)
     ) {
     EvaTopBar(
-        title = "EvaPlayer",
+        title = "CastPlayer",
         isSearchOpen = isSearchOpen,
         searchQuery = searchQuery,
         onSearchQueryChange = { viewModel.setSearchQuery(it) },

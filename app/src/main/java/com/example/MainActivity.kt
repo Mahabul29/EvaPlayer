@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
             mediaPermissionLauncher.launch(mediaPermissions)
         }
 
-        // Handle "Open with EvaPlayer" from Intent
+        // Handle "Open with CastPlayer" from Intent
         handleIncomingIntent(intent)
 
         setContent {
@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 ?: intent.getStringExtra(Intent.EXTRA_TITLE)
                 ?: intent.getStringExtra("S.title")
             val filename = if (!extraTitle.isNullOrBlank()) extraTitle else (data.lastPathSegment ?: "External Video")
-            // "Download From EvaPLAYER" link: open the app and start downloading instead of playing
+            // "Download From CastPlayer" link: open the app and start downloading instead of playing
             val wantsDownload = intent.getBooleanExtra("download", false) ||
                 intent.getBooleanExtra("B.download", false)
             if (wantsDownload && (urlString.startsWith("http://") || urlString.startsWith("https://"))) {
@@ -266,7 +266,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Opening screen: blue play icon with "Eva PLAYER" and "make your day" below it. */
+/** Opening screen: blue play icon with "Cast PLAYER" and "make your day" below it. */
 @Composable
 private fun EvaSplash() {
     androidx.compose.foundation.layout.Box(
@@ -279,14 +279,14 @@ private fun EvaSplash() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(
-                painter = painterResource(R.drawable.ic_eva_play),
-                contentDescription = "EvaPlayer",
+                painter = painterResource(R.drawable.ic_castplayer_logo),
+                contentDescription = "CastPlayer",
                 modifier = Modifier.size(150.dp)
             )
             Spacer(Modifier.height(22.dp))
             Text(
                 text = androidx.compose.ui.text.buildAnnotatedString {
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF1FB4F2))) { append("Eva ") }
+                    withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF1FB4F2))) { append("Cast ") }
                     withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color.White)) { append("PLAYER") }
                 },
                 fontSize = 38.sp,

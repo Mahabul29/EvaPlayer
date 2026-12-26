@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">EvaPlayer</string>
+    <string name="app_name">CastPlayer</string>
 
     <!-- Tabs -->
     <string name="tab_folders">Folders</string>

@@ -101,10 +101,10 @@ class TransferClient(private val context: Context) {
         try {
             if (conn.responseCode != 200) return@withContext null
 
-            // Prefer Movies/EvaPlayer/Received; fall back to the app's own folder if the system refuses writes
+            // Prefer Movies/CastPlayer/Received; fall back to the app's own folder if the system refuses writes
             val publicDir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES),
-                "EvaPlayer/Received"
+                "CastPlayer/Received"
             )
             // Never trust the name sent by the other phone: no folders, no odd characters
             val rawName = if (fileItem.format.isBlank()) fileItem.title else "${fileItem.title}.${fileItem.format.lowercase()}"

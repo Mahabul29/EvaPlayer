@@ -80,7 +80,7 @@ fun DownloadLocationDialog(
                 LocationRow(
                     icon = { Icon(Icons.Default.PhoneAndroid, null, tint = GreenAccent) },
                     title = "Phone storage",
-                    subtitle = "Movies/EvaPlayer/Downloads",
+                    subtitle = "Movies/CastPlayer/Downloads",
                     onClick = { begin(false) }
                 )
                 if (hasSd) {

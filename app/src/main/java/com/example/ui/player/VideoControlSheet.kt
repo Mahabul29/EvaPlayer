@@ -578,7 +578,7 @@ fun FeedbackDialog(
         title = { Text("Send Feedback", color = TextPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column {
-                Text("Tell us your suggestions or report issues with EvaPlayer:", color = TextSecondary, fontSize = 13.sp)
+                Text("Tell us your suggestions or report issues with CastPlayer:", color = TextSecondary, fontSize = 13.sp)
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedTextField(
                     value = feedbackText,
@@ -600,7 +600,7 @@ fun FeedbackDialog(
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
                         data = Uri.parse("mailto:mahabulbhai201@gmail.com")
                         putExtra(Intent.EXTRA_EMAIL, arrayOf("mahabulbhai201@gmail.com"))
-                        putExtra(Intent.EXTRA_SUBJECT, "EvaPlayer User Feedback")
+                        putExtra(Intent.EXTRA_SUBJECT, "CastPlayer User Feedback")
                         putExtra(Intent.EXTRA_TEXT, feedbackText)
                     }
                     try {

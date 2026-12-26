@@ -170,7 +170,7 @@ private fun DownloadsSection(viewModel: MainViewModel) {
                         Spacer(Modifier.height(4.dp))
                         Text(
                             when {
-                                d.isDone -> if (d.onSd) "Completed • Saved to SD card" else "Completed • Movies/EvaPlayer/Downloads"
+                                d.isDone -> if (d.onSd) "Completed • Saved to SD card" else "Completed • Movies/CastPlayer/Downloads"
                                 d.totalBytes > 0 -> "${(d.progress * 100).toInt()}%  •  ${formatMb(d.downloadedBytes)} / ${formatMb(d.totalBytes)}" + if (d.canPlayNow) "  •  Play ▶ to watch now" else ""
                                 d.status == android.app.DownloadManager.STATUS_PAUSED -> "Paused, waiting for network"
                                 else -> "Starting..."

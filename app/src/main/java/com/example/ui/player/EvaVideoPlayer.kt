@@ -204,7 +204,7 @@ fun EvaVideoPlayer(
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(15_000)
             .setReadTimeoutMs(20_000)
-            .setUserAgent("Mozilla/5.0 (Linux; Android) EvaPlayer")
+            .setUserAgent("Mozilla/5.0 (Linux; Android) CastPlayer")
         // evadl:// = a file that is still downloading (play while downloading)
         val dataSourceFactory = com.example.data.RoutingDataSourceFactory(
             androidx.media3.datasource.DefaultDataSource.Factory(context, httpFactory)
@@ -1333,7 +1333,7 @@ fun EvaVideoPlayer(
             },
             onScreenshot = {
                 takePlayerScreenshot(context, currentVideo)
-                Toast.makeText(context, "Screenshot saved to Pictures/EvaPlayer", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Screenshot saved to Pictures/CastPlayer", Toast.LENGTH_SHORT).show()
             },
             onRemoveFromHistory = {
                 viewModel.removeFromHistory(currentVideo.uriString)
@@ -1569,7 +1569,7 @@ private fun takePlayerScreenshot(context: Context, video: VideoItem) {
     try {
         val picturesDir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
-            "EvaPlayer"
+            "CastPlayer"
         )
         if (!picturesDir.exists()) picturesDir.mkdirs()
 
@@ -1588,7 +1588,7 @@ private fun takePlayerScreenshot(context: Context, video: VideoItem) {
             textSize = 28f
             isAntiAlias = true
         }
-        canvas.drawText("EvaPlayer: ${video.title}", 40f, 180f, textPaint)
+        canvas.drawText("CastPlayer: ${video.title}", 40f, 180f, textPaint)
 
         FileOutputStream(destFile).use { out ->
             bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
