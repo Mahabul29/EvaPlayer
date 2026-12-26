@@ -12,6 +12,9 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.layout.fillMaxSize
@@ -266,39 +269,26 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Opening screen: blue play icon with "Cast PLAYER" and "make your day" below it. */
+/** Opening screen: the CastPlayer logo and name on black. */
 @Composable
 private fun EvaSplash() {
     androidx.compose.foundation.layout.Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(androidx.compose.ui.graphics.Color(0xFF08122A))
+            .background(androidx.compose.ui.graphics.Color.Black)
             // swallow touches so nothing underneath reacts while the splash is visible
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            androidx.compose.foundation.Image(
-                painter = painterResource(R.drawable.ic_castplayer_logo),
-                contentDescription = "CastPlayer",
-                modifier = Modifier.size(150.dp)
-            )
-            Spacer(Modifier.height(22.dp))
-            Text(
-                text = androidx.compose.ui.text.buildAnnotatedString {
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color(0xFF1FB4F2))) { append("Cast ") }
-                    withStyle(androidx.compose.ui.text.SpanStyle(color = androidx.compose.ui.graphics.Color.White)) { append("PLAYER") }
-                },
-                fontSize = 38.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "make your day",
-                color = androidx.compose.ui.graphics.Color(0xFF7C879E),
-                fontSize = 17.sp,
-                letterSpacing = 2.sp
-            )
-        }
+        androidx.compose.foundation.Image(
+            painter = painterResource(R.drawable.splash_castplayer),
+            contentDescription = "CastPlayer",
+            // fits both portrait and landscape
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+            modifier = Modifier
+                .widthIn(max = 320.dp)
+                .fillMaxWidth(0.78f)
+                .padding(vertical = 24.dp)
+        )
     }
 }
