@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -118,7 +117,7 @@ fun PlayerSidePanel(
             // Landscape: half of the screen. Portrait: most of the width.
             val panelW = if (panelWidth != Dp.Unspecified) panelWidth
                 else maxWidth * (if (maxWidth > maxHeight) 0.5f else 0.85f) // exactly the right half in landscape
-            val glassShape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
+            val panelShape = RoundedCornerShape(topStart = 22.dp, bottomStart = 22.dp)
             Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedVisibility(
                     visible = visible,
@@ -131,21 +130,8 @@ fun PlayerSidePanel(
                         modifier = Modifier
                             .fillMaxHeight()
                             .width(panelW)
-                            // Glass panel: rounded inner edge, soft white-tinted gradient and a light rim,
-                            // translucent so the video shows through
-                            .clip(glassShape)
-                            .background(
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    listOf(Color(0xB8383C40), Color(0xA6202326), Color(0xB3181A1C))
-                                )
-                            )
-                            .border(
-                                1.dp,
-                                androidx.compose.ui.graphics.Brush.verticalGradient(
-                                    listOf(Color(0x55FFFFFF), Color(0x14FFFFFF), Color(0x33FFFFFF))
-                                ),
-                                glassShape
-                            )
+                            .clip(panelShape)
+                            .background(DarkSurface)
                             // swallow taps so touching the panel does not close it
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
                             // The window is full-screen (NO_LIMITS), so keep the content clear of the

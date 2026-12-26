@@ -205,7 +205,6 @@ fun VideosScreen(
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
                         VideoGridCard(
-                            glass = true,
                             video = video,
                             isSelectionMode = isSelecting,
                             isSelected = video.uriString in selectedUris,
@@ -253,7 +252,6 @@ fun VideosScreen(
                                     nextIsRow = feed.getOrNull(idx + 1) is com.example.ads.FeedEntry.Item
                                 )
                         VideoListCard(
-                            glass = true,
                             position = pos,
                             video = video,
                             isSelectionMode = isSelecting,
