@@ -27,12 +27,15 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -154,6 +157,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 @OptIn(UnstableApi::class)
+@kotlin.OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun EvaVideoPlayer(
     initialVideo: VideoItem,
@@ -281,6 +285,13 @@ fun EvaVideoPlayer(
     var showQualityDialog by remember { mutableStateOf(false) }
     var showFeedbackDialog by remember { mutableStateOf(false) }
 
+    // CastFlix-style side panel (null = closed)
+    var settingsPage by remember { mutableStateOf<String?>(null) }
+    var tracks by remember { mutableStateOf(androidx.media3.common.Tracks.EMPTY) }
+    var zoomOffset by remember { mutableStateOf(Offset.Zero) }
+    // After a double tap, further quick taps keep skipping: [time, direction]
+    val lastSkip = remember { longArrayOf(0L, 0L) }
+
     // Player features state
     var currentAspectMode by remember { mutableStateOf(AspectMode.FIT) }
     var zoomScale by remember { mutableFloatStateOf(1f) }
@@ -335,8 +346,6 @@ fun EvaVideoPlayer(
     var isLongPress2X by remember { mutableStateOf(false) }
     var speedBeforeLongPress by remember { mutableStateOf(1f) }
 
-    // Double tap skip debounce & accumulator
-    var accumulatedSkipMs by remember { mutableLongStateOf(0L) }
     var skipDebounceJob by remember { mutableStateOf<Job?>(null) }
 
     // Back handler
@@ -354,6 +363,7 @@ fun EvaVideoPlayer(
             showSleepTimerDialog -> showSleepTimerDialog = false
             showQualityDialog -> showQualityDialog = false
             showFeedbackDialog -> showFeedbackDialog = false
+            settingsPage != null -> settingsPage = if (settingsPage == PAGE_MAIN) null else PAGE_MAIN
             isLocked -> isLocked = false
             else -> {
                 coroutineScope.launch {
@@ -511,7 +521,12 @@ fun EvaVideoPlayer(
     // Player event listener
     DisposableEffect(exoPlayer) {
         val player = exoPlayer
+        tracks = player.currentTracks
         val listener = object : Player.Listener {
+            override fun onTracksChanged(newTracks: androidx.media3.common.Tracks) {
+                tracks = newTracks
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 isBuffering = (state == Player.STATE_BUFFERING)
                 if (state == Player.STATE_ENDED && sleepAtEndOfVideo) {
@@ -567,6 +582,16 @@ fun EvaVideoPlayer(
         EqualizerEngine.apply()
     }
 
+    // Remember what the user picked for this video (the player reports the change a moment later)
+    var pickedAudioIndex by remember(currentVideo.uriString) { mutableStateOf<Int?>(null) }
+    var pickedSubtitleLabel by remember(currentVideo.uriString) { mutableStateOf<String?>(null) }
+
+    // Zoom starts fresh for every video
+    LaunchedEffect(currentVideo.uriString) {
+        zoomScale = 1f
+        zoomOffset = Offset.Zero
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -581,7 +606,9 @@ fun EvaVideoPlayer(
                 .fillMaxSize()
                 .graphicsLayer(
                     scaleX = if (isMirrored) -zoomScale else zoomScale,
-                    scaleY = zoomScale
+                    scaleY = zoomScale,
+                    translationX = zoomOffset.x,
+                    translationY = zoomOffset.y
                 )
         ) {
             AndroidView(
@@ -633,7 +660,20 @@ fun EvaVideoPlayer(
             )
         }
 
-        // Gesture detector overlay
+        // Gesture detector overlay (same taps as the CastFlix player)
+        val skipSeconds by androidx.compose.runtime.rememberUpdatedState(settings.skipDurationSeconds)
+        fun doubleTapSkip(direction: Int) {
+            seekSafely(exoPlayer.currentPosition + direction * skipSeconds * 1000L)
+            showResumePrompt = false
+            lastSkip[0] = System.currentTimeMillis()
+            lastSkip[1] = direction.toLong()
+            hudDoubleTap = (if (direction > 0) "+" else "-") + "${skipSeconds}s"
+            skipDebounceJob?.cancel()
+            skipDebounceJob = coroutineScope.launch {
+                delay(1000)
+                hudDoubleTap = null
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -647,34 +687,24 @@ fun EvaVideoPlayer(
                     } else {
                         detectTapGestures(
                             onTap = {
-                                showControls = !showControls
-                                lastInteractionTime = System.currentTimeMillis()
+                                val quickRepeat = settingsPage == null && lastSkip[1] != 0L &&
+                                    System.currentTimeMillis() - lastSkip[0] < 700L
+                                when {
+                                    quickRepeat -> doubleTapSkip(lastSkip[1].toInt())
+                                    settingsPage != null -> settingsPage = null
+                                    else -> {
+                                        showControls = !showControls
+                                        lastInteractionTime = System.currentTimeMillis()
+                                    }
+                                }
                             },
                             onDoubleTap = { offset ->
-                                val isRight = offset.x >= screenWidth / 2f
-                                if (isRight) {
-                                    // Right side: play / pause
-                                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                                    hudDoubleTap = if (exoPlayer.isPlaying) "Play" else "Pause"
-                                    skipDebounceJob?.cancel()
-                                    skipDebounceJob = coroutineScope.launch {
-                                        delay(600)
-                                        hudDoubleTap = null
-                                    }
-                                } else {
-                                    // Left side: skip backward (taps add up while you keep tapping)
-                                    val skipSec = settings.skipDurationSeconds
-                                    accumulatedSkipMs -= skipSec * 1000L
-                                    val totalSeconds = (accumulatedSkipMs / 1000L).toInt()
-                                    hudDoubleTap = "${totalSeconds}s"
-
-                                    skipDebounceJob?.cancel()
-                                    skipDebounceJob = coroutineScope.launch {
-                                        delay(600)
-                                        seekSafely(exoPlayer.currentPosition + accumulatedSkipMs)
-                                    showResumePrompt = false
-                                        accumulatedSkipMs = 0L
-                                        hudDoubleTap = null
+                                // Left 40% = back, right 40% = forward, middle = play / pause
+                                if (settingsPage == null) {
+                                    when {
+                                        offset.x < size.width * 0.4f -> doubleTapSkip(-1)
+                                        offset.x > size.width * 0.6f -> doubleTapSkip(1)
+                                        else -> if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
                                     }
                                 }
                             },
@@ -754,11 +784,16 @@ fun EvaVideoPlayer(
                             do {
                                 val event = awaitPointerEvent()
                                 if (event.changes.size >= 2) {
-                                    val zoom = event.calculateZoom()
-                                    if (zoom != 1f) {
-                                        zoomScale = (zoomScale * zoom).coerceIn(1.0f, 3.5f)
-                                        event.changes.forEach { it.consume() }
-                                    }
+                                    val newScale = (zoomScale * event.calculateZoom()).coerceIn(1f, 4f)
+                                    val pan = event.calculatePan()
+                                    val maxX = size.width * (newScale - 1f) / 2f
+                                    val maxY = size.height * (newScale - 1f) / 2f
+                                    zoomOffset = Offset(
+                                        (zoomOffset.x + pan.x).coerceIn(-maxX, maxX),
+                                        (zoomOffset.y + pan.y).coerceIn(-maxY, maxY)
+                                    )
+                                    zoomScale = newScale
+                                    event.changes.forEach { it.consume() }
                                 }
                             } while (event.changes.any { it.pressed })
                         }
@@ -936,8 +971,10 @@ fun EvaVideoPlayer(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
+                            softWrap = false,
+                            modifier = Modifier
+                                .weight(1f)
+                                .basicMarquee(iterations = Int.MAX_VALUE)
                         )
 
                         // Download button: URL player only (network streams)
@@ -969,10 +1006,7 @@ fun EvaVideoPlayer(
                             }
                         }
 
-                        // 5 Icons on the right: Cast, Language, Subtitles, Queue, Info
-                        IconButton(onClick = { showCastDialog = true }, modifier = Modifier.size(40.dp)) {
-                            Icon(imageVector = Icons.Default.Cast, contentDescription = "Cast", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
+                        // Icons on the right: Subtitles, Audio language, Queue
                         IconButton(onClick = { showSubtitlesSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.ClosedCaption, contentDescription = "CC", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
@@ -981,9 +1015,6 @@ fun EvaVideoPlayer(
                         }
                         IconButton(onClick = { showQueueSheet = true }, modifier = Modifier.size(40.dp)) {
                             Icon(imageVector = Icons.Default.Folder, contentDescription = "Queue", tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                        IconButton(onClick = { showVideoControlSheet = true }, modifier = Modifier.size(40.dp)) {
-                            Icon(imageVector = Icons.Default.MoreVert, contentDescription = "More", tint = Color.White, modifier = Modifier.size(20.dp))
                         }
                     }
 
@@ -1147,6 +1178,7 @@ fun EvaVideoPlayer(
 
                             BareControl(Icons.Default.AspectRatio, "Resize video") {
                                 zoomScale = 1f
+                                zoomOffset = Offset.Zero
                                 currentAspectMode = when (currentAspectMode) {
                                     AspectMode.FIT -> AspectMode.FILL
                                     AspectMode.FILL -> AspectMode.ZOOM
@@ -1157,8 +1189,9 @@ fun EvaVideoPlayer(
                                 Toast.makeText(context, currentAspectMode.label, Toast.LENGTH_SHORT).show()
                                 lastInteractionTime = System.currentTimeMillis()
                             }
-                            BareControl(Icons.Default.Settings, "Video Controls") {
-                                showVideoControlSheet = true
+                            BareControl(Icons.Default.Settings, "Settings") {
+                                settingsPage = PAGE_MAIN
+                                showControls = false
                                 lastInteractionTime = System.currentTimeMillis()
                             }
                             BareControl(Icons.Default.PictureInPicture, "PiP") {
@@ -1170,8 +1203,39 @@ fun EvaVideoPlayer(
             }
         }
 
+        settingsPage?.let { page ->
+            CastFlixSettingsPanel(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(if (isWide) 300.dp else 260.dp),
+                page = page,
+                onNavigate = { settingsPage = it },
+                player = exoPlayer,
+                tracks = tracks,
+                speed = currentSpeed,
+                onSelectSpeed = {
+                    currentSpeed = it
+                    exoPlayer.setPlaybackSpeed(it)
+                },
+                onTrackChosen = {
+                    pickedAudioIndex = null
+                    pickedSubtitleLabel = null
+                },
+                onOpenVideoControls = {
+                    settingsPage = null
+                    showVideoControlSheet = true
+                },
+                onSkipIntro = {
+                    seekSafely(exoPlayer.currentPosition + 85_000L)
+                    showResumePrompt = false
+                    settingsPage = null
+                }
+            )
+        }
+
         // Hydration break pop-up (on top of everything in the player)
-        if (showHydrationBreak && !isLocked) {
+        if (showHydrationBreak && !isLocked && settingsPage == null) {
             HydrationBreakOverlay(
                 landscape = constraints.maxWidth > constraints.maxHeight,
                 onResume = {
@@ -1306,10 +1370,6 @@ fun EvaVideoPlayer(
     if (showCastDialog) {
         ScreenCastDialog(onDismiss = { showCastDialog = false })
     }
-
-    // Remember what the user picked for this video (the player reports the change a moment later)
-    var pickedAudioIndex by remember(currentVideo.uriString) { mutableStateOf<Int?>(null) }
-    var pickedSubtitleLabel by remember(currentVideo.uriString) { mutableStateOf<String?>(null) }
 
     // Audio language popup (real tracks from the player)
     if (showLanguageSheet) {
