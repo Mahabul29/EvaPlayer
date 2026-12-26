@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import com.example.ui.theme.ThemeState
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -71,12 +69,8 @@ fun EvaBottomNavBar(
     )
 
     val light = ThemeState.isLight
-    // Glass palette (frosted tint, rim light, selected capsule)
-    val glassTop = if (light) Color.White.copy(alpha = 0.78f) else Color.White.copy(alpha = 0.14f)
-    val glassBottom = if (light) Color.White.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.05f)
-    val rimTop = if (light) Color.White else Color.White.copy(alpha = 0.38f)
-    val rimBottom = if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.06f)
-    val selectedGlass = if (light) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
+    val barColor = if (light) Color.White else Color(0xFF1C1C1E)
+    val selectedColor = if (light) Color(0xFFEBEBEB) else Color(0xFF3A3A3C)
     val pillShape = RoundedCornerShape(30.dp)
 
     // Floating pill: the outer Box only provides spacing around it
@@ -97,13 +91,7 @@ fun EvaBottomNavBar(
                     spotColor = Color.Black
                 )
                 .clip(pillShape)
-                .background(Color(0xFF1C1C1E).copy(alpha = if (light) 0.0f else 0.72f))
-                .background(Brush.verticalGradient(listOf(glassTop, glassBottom)))
-                .border(
-                    width = 1.dp,
-                    brush = Brush.verticalGradient(listOf(rimTop, rimBottom)),
-                    shape = pillShape
-                )
+                .background(barColor)
                 .padding(horizontal = 5.dp, vertical = 5.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -119,7 +107,7 @@ fun EvaBottomNavBar(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(24.dp))
-                        .background(if (isSelected) selectedGlass else Color.Transparent)
+                        .background(if (isSelected) selectedColor else Color.Transparent)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null

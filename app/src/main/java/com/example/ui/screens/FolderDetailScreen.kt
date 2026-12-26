@@ -271,7 +271,6 @@ fun FolderDetailScreen(
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
                         VideoGridCard(
-                            glass = true,
                             video = video,
                             isSelectionMode = isSelecting,
                             isSelected = video.uriString in selectedUris,
@@ -303,7 +302,6 @@ fun FolderDetailScreen(
                             is com.example.ads.FeedEntry.Item -> {
                                 val video = entry.value
                         VideoListCard(
-                            glass = true,
                             video = video,
                             isSelectionMode = isSelecting,
                             isSelected = video.uriString in selectedUris,

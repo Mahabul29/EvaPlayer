@@ -69,7 +69,7 @@ object AdMobConfig {
 
     /** In-feed ads: one ad after every N items. 0 = no in-feed ads. */
     const val FOLDER_EVERY = 0
-    /** Videos page: 5 videos (one glass card), small ad, 5 videos, small ad ... */
+    /** Videos page: 5 videos (one card), small ad, 5 videos, small ad ... */
     const val VIDEO_EVERY = 5
     /** In the 2-column grid 6 items keep the rows even (3 full rows), then the ad. */
     const val VIDEO_GRID_EVERY = 6
